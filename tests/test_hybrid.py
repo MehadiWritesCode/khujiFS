@@ -1,4 +1,6 @@
-﻿from khujifs.retrieval.hybrid import rrf_fuse
+﻿import pytest
+
+from khujifs.retrieval.hybrid import rrf_fuse
 
 
 def item(fid, name, snippet=""):
@@ -27,3 +29,22 @@ def test_limit_and_empty_input():
     many = [item(i, str(i)) for i in range(20)]
     assert len(rrf_fuse([many], limit=5)) == 5
     assert rrf_fuse([[], []]) == []
+
+
+def test_heavier_weight_wins_a_disagreement():
+    keyword = [item(1, "kw_top")]
+    dense = [item(2, "dense_top")]
+    assert rrf_fuse([keyword, dense], weights=[1.0, 3.0])[0]["name"] == "dense_top"
+    assert rrf_fuse([keyword, dense], weights=[3.0, 1.0])[0]["name"] == "kw_top"
+
+
+def test_zero_weight_ignores_a_list():
+    keyword = [item(1, "kw")]
+    dense = [item(2, "dense")]
+    fused = rrf_fuse([keyword, dense], weights=[0.0, 1.0])
+    assert [r["name"] for r in fused] == ["dense"]
+
+
+def test_weights_length_must_match():
+    with pytest.raises(ValueError):
+        rrf_fuse([[item(1, "a")]], weights=[1.0, 2.0])
