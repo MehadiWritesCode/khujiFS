@@ -4,13 +4,15 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from khujifs.eval.metrics import hit_at_k, mean, recall_at_k, reciprocal_rank
+from khujifs.eval.labels import language_family, split_relevant
+from khujifs.eval.metrics import mean, recall_at_k, reciprocal_rank
 from khujifs.memory.db import connect
 from khujifs.retrieval.keyword import search_keyword
 
 QUERIES_PATH = Path("datasets/benchmark/queries.csv")
 MANIFEST_PATH = Path("datasets/benchmark/corpus_manifest.csv")
 TOP_N = 10
+LANGUAGES = ("english", "bangla", "banglish", "banglish_variant")
 
 # retrieval methods to compare; dense and hybrid will be added here later
 METHODS = {
@@ -31,50 +33,66 @@ def load_queries() -> list[dict]:
     return rows
 
 
-def validate(queries: list[dict]) -> None:
-    known = {r["file"] for r in read_csv(MANIFEST_PATH)}
+def validate(queries: list[dict], file_language: dict[str, str]) -> None:
+    ids = [q["query_id"] for q in queries]
+    for dup in {i for i in ids if ids.count(i) > 1}:
+        print(f"WARNING: duplicate query id {dup}")
     for q in queries:
-        for name in q["relevant"] - known:
+        if q["language"] not in LANGUAGES:
+            print(f"WARNING: {q['query_id']} has unknown language {q['language']}")
+        for name in q["relevant"] - set(file_language):
             print(f"WARNING: {q['query_id']} references unknown file {name}")
 
 
-def evaluate(conn, queries: list[dict], method: str, debug: bool) -> dict:
+def score(ranked: list[str], relevant: set[str]) -> dict:
+    return {
+        "recall@5": recall_at_k(ranked, relevant, 5),
+        "recall@10": recall_at_k(ranked, relevant, 10),
+        "mrr": reciprocal_rank(ranked, relevant),
+    }
+
+
+def evaluate(conn, queries, file_language, method, debug) -> dict:
     search = METHODS[method]
-    per_lang = defaultdict(lambda: defaultdict(list))
+    # results[view][language][metric] -> list of values
+    results = {v: defaultdict(lambda: defaultdict(list)) for v in ("any", "same", "cross")}
 
     for q in queries:
         ranked = [r["name"] for r in search(conn, q["query"], TOP_N)]
-        scores = {
-            "recall@5": recall_at_k(ranked, q["relevant"], 5),
-            "recall@10": recall_at_k(ranked, q["relevant"], 10),
-            "hit@5": hit_at_k(ranked, q["relevant"], 5),
-            "mrr": reciprocal_rank(ranked, q["relevant"]),
-        }
-        for lang in (q["language"], "ALL"):
-            for metric, value in scores.items():
-                per_lang[lang][metric].append(value)
+        same, cross = split_relevant(q["language"], q["relevant"], file_language)
+
+        views = {"any": q["relevant"], "same": same, "cross": cross}
+        for view, relevant in views.items():
+            if not relevant:
+                continue  # this query has no files of that kind
+            for lang in (q["language"], "ALL"):
+                for metric, value in score(ranked, relevant).items():
+                    results[view][lang][metric].append(value)
 
         if debug:
-            marks = [f"{n}{'*' if n in q['relevant'] else ''}" for n in ranked[:8]]
+            tags = [
+                f"{n}{'*S' if n in same else '*C' if n in cross else ''}"
+                for n in ranked[:8]
+            ]
             print(f"{q['query_id']} [{q['language']}] {q['query']}")
-            print(f"   expected: {sorted(q['relevant'])}")
-            print(f"   got:      {marks}   (* = labelled relevant)")
-            print(f"   RR={scores['mrr']:.2f}  R@5={scores['recall@5']:.2f}")
+            print(f"   same-language: {sorted(same)}")
+            print(f"   cross-language: {sorted(cross)}")
+            print(f"   got: {tags}   (*S same, *C cross)")
 
-    return per_lang
+    return results
 
 
-def print_table(method: str, per_lang: dict) -> None:
-    print(f"\nMethod: {method}")
-    print(f"{'language':<10} {'n':>3} {'Recall@5':>9} {'Recall@10':>10} {'Hit@5':>7} {'MRR':>6}")
-    for lang in ("english", "bangla", "banglish", "ALL"):
-        m = per_lang.get(lang)
+def print_view(title: str, view: dict) -> None:
+    print(f"\n{title}")
+    print(f"{'language':<17} {'n':>3} {'Recall@5':>9} {'Recall@10':>10} {'MRR':>6}")
+    for lang in (*LANGUAGES, "ALL"):
+        m = view.get(lang)
         if not m:
             continue
         print(
-            f"{lang:<10} {len(m['mrr']):>3} "
+            f"{lang:<17} {len(m['mrr']):>3} "
             f"{mean(m['recall@5']):>9.3f} {mean(m['recall@10']):>10.3f} "
-            f"{mean(m['hit@5']):>7.3f} {mean(m['mrr']):>6.3f}"
+            f"{mean(m['mrr']):>6.3f}"
         )
 
 
@@ -85,11 +103,18 @@ def main() -> None:
     parser.add_argument("--debug", action="store_true", help="show per-query results")
     args = parser.parse_args()
 
+    file_language = {r["file"]: r["language"] for r in read_csv(MANIFEST_PATH)}
     queries = load_queries()
-    validate(queries)
+    validate(queries, file_language)
+
     conn = connect(Path("khujifs.db").resolve())
-    per_lang = evaluate(conn, queries, args.method, args.debug)
-    print_table(args.method, per_lang)
+    results = evaluate(conn, queries, file_language, args.method, args.debug)
+
+    print(f"\n=== Method: {args.method} ===")
+    print_view("SAME-LANGUAGE (query and file in the same language)", results["same"])
+    print_view("CROSS-LANGUAGE (file in a different language than the query)", results["cross"])
+    print_view("ANY (all labelled files, mixed)", results["any"])
+    print("\nn = number of queries that have at least one file of that kind.")
 
 
 if __name__ == "__main__":
