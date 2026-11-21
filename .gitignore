@@ -8,3 +8,4 @@ models/
 .env
 .vscode/
 "@ | Set-Content .gitignore
+.pytest_cache/
