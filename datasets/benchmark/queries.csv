@@ -1,0 +1,46 @@
+﻿query_id,language,query,relevant_files
+q01_en,english,analysis of malicious software,doc02.pdf
+q02_en,english,planting trees to protect the environment,doc15.txt;doc18.txt;doc30.txt
+q03_en,english,why education matters,doc19.txt;doc21.txt;doc25.md
+q04_en,english,farming and agriculture in Bangladesh,doc20.txt;doc31.txt
+q05_en,english,saving water,doc23.md;doc32.txt
+q06_en,english,tips for a healthy lifestyle,doc26.pdf;doc33.txt
+q07_en,english,benefits of reading books,doc28.pdf;doc34.txt
+q08_en,english,using a smartphone in daily life,doc35.txt
+q09_en,english,cricket match and fans,doc36.txt;doc42.txt
+q10_en,english,planning a trip,doc37.txt
+q11_en,english,how to cook khichuri,doc38.txt
+q12_en,english,notes from a team meeting,doc14.txt;doc39.txt;doc44.txt
+q13_en,english,online class lecture,doc41.txt;doc45.txt;doc49.txt
+q14_en,english,flood preparedness,doc47.txt
+q15_en,english,Eid celebration,doc48.txt
+q01_bn,bangla,ক্ষতিকর সফটওয়্যার বিশ্লেষণ,doc02.pdf
+q02_bn,bangla,গাছ লাগিয়ে পরিবেশ রক্ষা,doc15.txt;doc18.txt;doc30.txt
+q03_bn,bangla,শিক্ষার গুরুত্ব,doc19.txt;doc21.txt;doc25.md
+q04_bn,bangla,বাংলাদেশের কৃষি ও কৃষক,doc20.txt;doc31.txt
+q05_bn,bangla,পানি সাশ্রয় করার উপায়,doc23.md;doc32.txt
+q06_bn,bangla,সুস্থ থাকার অভ্যাস,doc26.pdf;doc33.txt
+q07_bn,bangla,বই পড়ার উপকারিতা,doc28.pdf;doc34.txt
+q08_bn,bangla,মোবাইল ফোনের দৈনন্দিন ব্যবহার,doc35.txt
+q09_bn,bangla,ক্রিকেট খেলা ও দর্শক,doc36.txt;doc42.txt
+q10_bn,bangla,ভ্রমণের পরিকল্পনা,doc37.txt
+q11_bn,bangla,খিচুড়ি রান্নার রেসিপি,doc38.txt
+q12_bn,bangla,দলীয় মিটিংয়ের নোট,doc14.txt;doc39.txt;doc44.txt
+q13_bn,bangla,অনলাইন ক্লাসের অভিজ্ঞতা,doc41.txt;doc45.txt;doc49.txt
+q14_bn,bangla,বন্যার প্রস্তুতি,doc47.txt
+q15_bn,bangla,ঈদের আনন্দ,doc48.txt
+q01_bl,banglish,khotikarok software er bishleshon,doc02.pdf
+q02_bl,banglish,gach lagiye poribesh rokkha,doc15.txt;doc18.txt;doc30.txt
+q03_bl,banglish,shikkhar gurutto,doc19.txt;doc21.txt;doc25.md
+q04_bl,banglish,bangladesher krishi o krishok,doc20.txt;doc31.txt
+q05_bl,banglish,pani bachanor upay,doc23.md;doc32.txt
+q06_bl,banglish,sustho thakar obhyash,doc26.pdf;doc33.txt
+q07_bl,banglish,boi porar upokarita,doc28.pdf;doc34.txt
+q08_bl,banglish,mobile phone er dainondin byabohar,doc35.txt
+q09_bl,banglish,cricket khela o dorshok,doc36.txt;doc42.txt
+q10_bl,banglish,vromon porikolpona,doc37.txt
+q11_bl,banglish,khichuri rannar recipe,doc38.txt
+q12_bl,banglish,team meeting er note,doc14.txt;doc39.txt;doc44.txt
+q13_bl,banglish,online class er obhiggota,doc41.txt;doc45.txt;doc49.txt
+q14_bl,banglish,bonna mokabila prostuti,doc47.txt
+q15_bl,banglish,eid er anondo,doc48.txt
