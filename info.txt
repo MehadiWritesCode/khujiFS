@@ -149,3 +149,70 @@ ALL                60     0.650      0.697  0.829
 
 n = number of queries that have at least one file of that kind.
 (.venv) PS D:\Workspace\khujifs>
+
+
+
+tests/test_dense.py::test_index_path_is_filesystem_safe PASSED                                                                                      [  3%]
+tests/test_dense.py::test_dense_search_ranks_the_matching_file_first PASSED                                                                         [  6%]
+tests/test_dense.py::test_dense_search_skips_files_that_are_gone PASSED                                                                             [  9%]
+tests/test_dense.py::test_empty_query_returns_nothing PASSED                                                                                        [ 12%]
+tests/test_hybrid.py::test_file_in_both_lists_beats_file_in_one PASSED                                                                              [ 16%]
+tests/test_hybrid.py::test_rank_one_in_one_list_beats_rank_two PASSED                                                                               [ 19%]
+tests/test_hybrid.py::test_keyword_snippet_is_kept PASSED                                                                                           [ 22%]
+tests/test_hybrid.py::test_limit_and_empty_input PASSED                                                                                             [ 25%]
+tests/test_labels.py::test_language_family PASSED                                                                                                   [ 29%]
+tests/test_labels.py::test_split_for_bangla_query PASSED                                                                                            [ 32%]
+tests/test_labels.py::test_split_for_banglish_variant_query PASSED                                                                                  [ 35%]
+tests/test_labels.py::test_unknown_file_counts_as_cross PASSED                                                                                      [ 38%]
+tests/test_metrics.py::test_recall_at_k_partial PASSED                                                                                              [ 41%]
+tests/test_metrics.py::test_recall_with_no_relevant_is_zero PASSED                                                                                  [ 45%]
+tests/test_metrics.py::test_hit_at_k PASSED                                                                                                         [ 48%]
+tests/test_metrics.py::test_reciprocal_rank PASSED                                                                                                  [ 51%]
+tests/test_metrics.py::test_mean_handles_empty PASSED                                                                                               [ 54%]
+tests/test_scanner.py::test_first_scan_adds_files_and_excludes_git PASSED                                                                           [ 58%]
+tests/test_scanner.py::test_rescan_is_unchanged PASSED                                                                                              [ 61%]
+tests/test_scanner.py::test_modified_file_is_updated PASSED                                                                                         [ 64%]
+tests/test_scanner.py::test_deleted_file_marked_missing_not_erased PASSED                                                                           [ 67%]
+tests/test_search.py::test_chunker_overlap_and_limits PASSED                                                                                        [ 70%]
+tests/test_search.py::test_chunker_empty_text PASSED                                                                                                [ 74%]
+tests/test_search.py::test_keyword_search_finds_english PASSED                                                                                      [ 77%]
+tests/test_search.py::test_keyword_search_finds_bangla PASSED                                                                                       [ 80%]
+tests/test_search.py::test_reindex_skips_unchanged PASSED                                                                                           [ 83%]
+tests/test_search.py::test_missing_file_is_removed_from_search PASSED                                                                               [ 87%]
+tests/test_search.py::test_bangla_word_is_not_split_into_letters PASSED                                                                             [ 90%]
+tests/test_search.py::test_bangla_inflected_form_is_a_different_token PASSED                                                                        [ 93%]
+tests/test_search.py::test_query_tokenizer_keeps_bangla_words_whole PASSED                                                                          [ 96%]
+tests/test_search.py::test_query_tokenizer_handles_mixed_text PASSED                                                                                [100%]
+
+=================================================================== 31 passed in 1.49s ===================================================================
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights: 100%|████████████████████████████████████████████████████████████████████████████████████████████████| 199/199 [00:00<00:00, 1327.88it/s]
+
+=== Method: hybrid (intfloat/multilingual-e5-small) ===
+
+SAME-LANGUAGE (query and file in the same language)
+language            n  Recall@5  Recall@10    MRR
+english             3     1.000      1.000  0.778
+bangla             10     1.000      1.000  0.950
+banglish           12     0.875      0.958  0.929
+banglish_variant   12     0.917      0.917  0.917
+ALL                37     0.932      0.959  0.918
+
+CROSS-LANGUAGE (file in a different language than the query)
+language            n  Recall@5  Recall@10    MRR
+english            14     0.583      0.714  0.610
+bangla             13     0.449      0.936  0.276
+banglish           12     0.083      0.083  0.028
+banglish_variant   12     0.000      0.083  0.009
+ALL                51     0.294      0.474  0.246
+
+ANY (all labelled files, mixed)
+language            n  Recall@5  Recall@10    MRR
+english            15     0.633      0.756  0.702
+bangla             15     0.711      0.956  0.793
+banglish           15     0.478      0.522  0.743
+banglish_variant   15     0.478      0.500  0.733
+ALL                60     0.575      0.683  0.743
+
+n = number of queries that have at least one file of that kind.
+(.venv) PS D:\Workspace\khujifs>

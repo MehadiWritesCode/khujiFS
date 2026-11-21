@@ -9,13 +9,14 @@ from khujifs.eval.metrics import mean, recall_at_k, reciprocal_rank
 from khujifs.memory.db import connect
 from khujifs.retrieval.dense import index_path_for, load_index, search_dense
 from khujifs.retrieval.embedder import DEFAULT_MODEL, Embedder
+from khujifs.retrieval.hybrid import search_hybrid
 from khujifs.retrieval.keyword import search_keyword
 
 QUERIES_PATH = Path("datasets/benchmark/queries.csv")
 MANIFEST_PATH = Path("datasets/benchmark/corpus_manifest.csv")
 TOP_N = 10
 LANGUAGES = ("english", "bangla", "banglish", "banglish_variant")
-METHOD_NAMES = ("keyword", "dense")  # hybrid will be added later
+METHOD_NAMES = ("keyword", "dense", "hybrid")
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -52,7 +53,9 @@ def make_search(method: str, conn, model_name: str):
         sys.exit(f"No index at {path}. Run: python scripts\\build_embeddings.py --model {model_name}")
     embedder = Embedder(model_name)
     index = load_index(path)
-    return lambda q, limit: search_dense(conn, index, embedder, q, limit)
+    if method == "dense":
+        return lambda q, limit: search_dense(conn, index, embedder, q, limit)
+    return lambda q, limit: search_hybrid(conn, index, embedder, q, limit)
 
 
 def score(ranked: list[str], relevant: set[str]) -> dict:
@@ -110,7 +113,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--method", default="keyword", choices=METHOD_NAMES)
-    parser.add_argument("--model", default=DEFAULT_MODEL, help="embedding model (dense only)")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="embedding model (dense and hybrid)")
     parser.add_argument("--debug", action="store_true", help="show per-query results")
     args = parser.parse_args()
 
@@ -122,7 +125,7 @@ def main() -> None:
     search = make_search(args.method, conn, args.model)
     results = evaluate(search, queries, file_language, args.debug)
 
-    label = args.method if args.method == "keyword" else f"dense ({args.model})"
+    label = args.method if args.method == "keyword" else f"{args.method} ({args.model})"
     print(f"\n=== Method: {label} ===")
     print_view("SAME-LANGUAGE (query and file in the same language)", results["same"])
     print_view("CROSS-LANGUAGE (file in a different language than the query)", results["cross"])
