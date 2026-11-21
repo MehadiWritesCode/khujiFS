@@ -9,3 +9,4 @@ models/
 .vscode/
 "@ | Set-Content .gitignore
 .pytest_cache/
+.info.txt

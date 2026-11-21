@@ -1,3 +1,90 @@
-git add .
-git commit -m "feat: benchmark v0 queries, metrics and runner"
-git push
+> python scripts\run_benchmark.py --method dense
+================================================================== test session starts ===================================================================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- D:\Workspace\khujifs\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Workspace\khujifs
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collected 27 items
+
+tests/test_dense.py::test_index_path_is_filesystem_safe PASSED                                                                                      [  3%]
+tests/test_dense.py::test_dense_search_ranks_the_matching_file_first PASSED                                                                         [  7%]
+tests/test_dense.py::test_dense_search_skips_files_that_are_gone PASSED                                                                             [ 11%]
+tests/test_dense.py::test_empty_query_returns_nothing PASSED                                                                                        [ 14%]
+tests/test_labels.py::test_language_family PASSED                                                                                                   [ 18%]
+tests/test_labels.py::test_split_for_bangla_query PASSED                                                                                            [ 22%]
+tests/test_labels.py::test_split_for_banglish_variant_query PASSED                                                                                  [ 25%]
+tests/test_labels.py::test_unknown_file_counts_as_cross PASSED                                                                                      [ 29%]
+tests/test_metrics.py::test_recall_at_k_partial PASSED                                                                                              [ 33%]
+tests/test_metrics.py::test_recall_with_no_relevant_is_zero PASSED                                                                                  [ 37%]
+tests/test_metrics.py::test_hit_at_k PASSED                                                                                                         [ 40%]
+tests/test_metrics.py::test_reciprocal_rank PASSED                                                                                                  [ 44%]
+tests/test_metrics.py::test_mean_handles_empty PASSED                                                                                               [ 48%]
+tests/test_scanner.py::test_first_scan_adds_files_and_excludes_git PASSED                                                                           [ 51%]
+tests/test_scanner.py::test_rescan_is_unchanged PASSED                                                                                              [ 55%]
+tests/test_scanner.py::test_modified_file_is_updated PASSED                                                                                         [ 59%]
+tests/test_scanner.py::test_deleted_file_marked_missing_not_erased PASSED                                                                           [ 62%]
+tests/test_search.py::test_chunker_overlap_and_limits PASSED                                                                                        [ 66%]
+tests/test_search.py::test_chunker_empty_text PASSED                                                                                                [ 70%]
+tests/test_search.py::test_keyword_search_finds_english PASSED                                                                                      [ 74%]
+tests/test_search.py::test_keyword_search_finds_bangla PASSED                                                                                       [ 77%]
+tests/test_search.py::test_reindex_skips_unchanged PASSED                                                                                           [ 81%]
+tests/test_search.py::test_missing_file_is_removed_from_search PASSED                                                                               [ 85%]
+tests/test_search.py::test_bangla_word_is_not_split_into_letters PASSED                                                                             [ 88%]
+tests/test_search.py::test_bangla_inflected_form_is_a_different_token PASSED                                                                        [ 92%]
+tests/test_search.py::test_query_tokenizer_keeps_bangla_words_whole PASSED                                                                          [ 96%]
+tests/test_search.py::test_query_tokenizer_handles_mixed_text PASSED                                                                                [100%]
+
+=================================================================== 27 passed in 1.46s ===================================================================
+modules.json: 100%|██████████████████████████████████████████████████████████████████████████████████████████████████████████████| 229/229 [00:00<?, ?B/s]
+D:\Workspace\khujifs\.venv\Lib\site-packages\huggingface_hub\file_download.py:149: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\mehed\.cache\huggingface\hub\models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+config_sentence_transformers.json: 100%|█████████████████████████████████████████████████████████████████████████████████████████| 122/122 [00:00<?, ?B/s]
+README.md: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████| 3.89k/3.89k [00:00<00:00, 3.86MB/s]
+sentence_bert_config.json: 100%|███████████████████████████████████████████████████████████████████████████████████████████████| 53.0/53.0 [00:00<?, ?B/s]
+config.json: 100%|███████████████████████████████████████████████████████████████████████████████████████████████████████████████| 645/645 [00:00<?, ?B/s]
+D:\Workspace\khujifs\.venv\Lib\site-packages\huggingface_hub\file_download.py:149: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\mehed\.cache\huggingface\hub. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+  warnings.warn(message)
+model.safetensors: downloading bytes: ████████████████████████████████████████████████████████████████████████████████████████████████|  446MB, 3.45MB/s
+model.safetensors: reconstructing file: 100%|████████████████████████████████████████████████████████████████████████████████|  471MB /  471MB, 22.1MB/s
+Loading weights: 100%|████████████████████████████████████████████████████████████████████████████████████████████████| 199/199 [00:00<00:00, 2315.33it/s]
+tokenizer_config.json: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████| 526/526 [00:00<?, ?B/s]
+tokenizer.json: downloading bytes: ███████████████████████████████████████████████████████████████████████████████████████████████████| 5.42MB,  483kB/s
+tokenizer.json: reconstructing file: 100%|███████████████████████████████████████████████████████████████████████████████████| 9.08MB / 9.08MB,  843kB/s
+special_tokens_map.json: 100%|███████████████████████████████████████████████████████████████████████████████████████████████████| 239/239 [00:00<?, ?B/s]
+config.json: 100%|███████████████████████████████████████████████████████████████████████████████████████████████████████████████| 190/190 [00:00<?, ?B/s]
+model: paraphrase-multilingual-MiniLM-L12-v2
+embedded 947 chunks in 203.0s
+saved: indexes\paraphrase-multilingual-MiniLM-L12-v2.faiss
+Loading weights: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████| 199/199 [00:00<00:00, 918.55it/s]
+
+=== Method: dense (paraphrase-multilingual-MiniLM-L12-v2) ===
+
+SAME-LANGUAGE (query and file in the same language)
+language            n  Recall@5  Recall@10    MRR
+english             3     1.000      1.000  0.750
+bangla             10     0.900      1.000  0.689
+banglish           12     0.792      0.958  0.733
+banglish_variant   12     0.542      0.833  0.532
+ALL                37     0.757      0.932  0.657
+
+CROSS-LANGUAGE (file in a different language than the query)
+language            n  Recall@5  Recall@10    MRR
+english            14     0.536      0.702  0.670
+bangla             13     0.308      0.500  0.314
+banglish           12     0.250      0.500  0.106
+banglish_variant   12     0.000      0.250  0.031
+ALL                51     0.284      0.497  0.296
+
+ANY (all labelled files, mixed)
+language            n  Recall@5  Recall@10    MRR
+english            15     0.578      0.733  0.725
+bangla             15     0.544      0.700  0.648
+banglish           15     0.511      0.744  0.620
+banglish_variant   15     0.233      0.533  0.435
+ALL                60     0.467      0.678  0.607
+
+n = number of queries that have at least one file of that kind.

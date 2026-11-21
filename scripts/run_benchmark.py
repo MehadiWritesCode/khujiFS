@@ -4,20 +4,18 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from khujifs.eval.labels import language_family, split_relevant
+from khujifs.eval.labels import split_relevant
 from khujifs.eval.metrics import mean, recall_at_k, reciprocal_rank
 from khujifs.memory.db import connect
+from khujifs.retrieval.dense import index_path_for, load_index, search_dense
+from khujifs.retrieval.embedder import DEFAULT_MODEL, Embedder
 from khujifs.retrieval.keyword import search_keyword
 
 QUERIES_PATH = Path("datasets/benchmark/queries.csv")
 MANIFEST_PATH = Path("datasets/benchmark/corpus_manifest.csv")
 TOP_N = 10
 LANGUAGES = ("english", "bangla", "banglish", "banglish_variant")
-
-# retrieval methods to compare; dense and hybrid will be added here later
-METHODS = {
-    "keyword": lambda conn, q, limit: search_keyword(conn, q, limit=limit),
-}
+METHOD_NAMES = ("keyword", "dense")  # hybrid will be added later
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -44,6 +42,19 @@ def validate(queries: list[dict], file_language: dict[str, str]) -> None:
             print(f"WARNING: {q['query_id']} references unknown file {name}")
 
 
+def make_search(method: str, conn, model_name: str):
+    """Return a function (query, limit) -> list of result dicts."""
+    if method == "keyword":
+        return lambda q, limit: search_keyword(conn, q, limit=limit)
+
+    path = index_path_for(model_name)
+    if not path.exists():
+        sys.exit(f"No index at {path}. Run: python scripts\\build_embeddings.py --model {model_name}")
+    embedder = Embedder(model_name)
+    index = load_index(path)
+    return lambda q, limit: search_dense(conn, index, embedder, q, limit)
+
+
 def score(ranked: list[str], relevant: set[str]) -> dict:
     return {
         "recall@5": recall_at_k(ranked, relevant, 5),
@@ -52,13 +63,12 @@ def score(ranked: list[str], relevant: set[str]) -> dict:
     }
 
 
-def evaluate(conn, queries, file_language, method, debug) -> dict:
-    search = METHODS[method]
+def evaluate(search, queries, file_language, debug) -> dict:
     # results[view][language][metric] -> list of values
     results = {v: defaultdict(lambda: defaultdict(list)) for v in ("any", "same", "cross")}
 
     for q in queries:
-        ranked = [r["name"] for r in search(conn, q["query"], TOP_N)]
+        ranked = [r["name"] for r in search(q["query"], TOP_N)]
         same, cross = split_relevant(q["language"], q["relevant"], file_language)
 
         views = {"any": q["relevant"], "same": same, "cross": cross}
@@ -99,7 +109,8 @@ def print_view(title: str, view: dict) -> None:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--method", default="keyword", choices=sorted(METHODS))
+    parser.add_argument("--method", default="keyword", choices=METHOD_NAMES)
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="embedding model (dense only)")
     parser.add_argument("--debug", action="store_true", help="show per-query results")
     args = parser.parse_args()
 
@@ -108,9 +119,11 @@ def main() -> None:
     validate(queries, file_language)
 
     conn = connect(Path("khujifs.db").resolve())
-    results = evaluate(conn, queries, file_language, args.method, args.debug)
+    search = make_search(args.method, conn, args.model)
+    results = evaluate(search, queries, file_language, args.debug)
 
-    print(f"\n=== Method: {args.method} ===")
+    label = args.method if args.method == "keyword" else f"dense ({args.model})"
+    print(f"\n=== Method: {label} ===")
     print_view("SAME-LANGUAGE (query and file in the same language)", results["same"])
     print_view("CROSS-LANGUAGE (file in a different language than the query)", results["cross"])
     print_view("ANY (all labelled files, mixed)", results["any"])
