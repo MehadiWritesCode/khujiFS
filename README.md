@@ -1,8 +1,8 @@
 ﻿# KhujiFS
 
-Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, and a safe move/copy layer with preview, approval, audit log and undo.
+Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, and a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo.
 
-> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy and the benchmark are implemented. Recycle Bin delete, chat commands wired to file operations, and a UI are **planned, not built**.
+> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete and the benchmark are implemented. Chat commands wired to file operations and a UI are **planned, not built**. The intent classifier is not connected to any file operation yet.
 
 ## Why
 
@@ -21,7 +21,7 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Benchmark: 60 queries, Recall@5, Recall@10, MRR, same-language vs cross-language
 - [x] Rule-based intent classifier (not yet connected to any file operation)
 - [x] Safe move/copy: preview, policy checks, single-use approval token, audit log, undo for moves
-- [ ] Recycle Bin delete with preview and confirmation (planned)
+- [x] Recycle Bin delete: preview, typed-name confirmation, single-use token, audit log
 - [ ] Chat commands wired to file operations (planned)
 - [ ] Web UI, then optional desktop packaging (planned)
 
@@ -138,19 +138,27 @@ All 11 held-out errors fell back to SEARCH; none was wrongly classified as DELET
 
 The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result. Intent errors are meant to be harmless because every move or delete requires a preview and explicit confirmation.
 
-### Safe move and copy
+### Safe move, copy and delete
 
 File operations never run directly. Every operation goes through the same steps:
 
 1. **Preview:** builds a plan (source, target, size) and changes nothing on disk.
-2. **Policy checks:** the source must be an active, regular, non-symlink file inside an enabled index root; the destination folder must resolve (after `..` and symlinks) to a place inside the same root; an existing file at the destination is never overwritten (the operation is rejected, there is no auto-rename); copies also check free disk space.
-3. **Approval token:** a successful preview returns a random single-use token valid for 5 minutes. Execution needs it, and every check is repeated at execution time because the disk may have changed (for example, the file size must still match the preview).
+2. **Policy checks:** the source must be an active, regular, non-symlink file inside an enabled index root. For move and copy, the destination folder must resolve (after `..` and symlinks) to a place inside the same root, an existing file at the destination is never overwritten (the operation is rejected, there is no auto-rename), and copies also check free disk space.
+3. **Approval token:** a successful preview returns a random single-use token valid for 5 minutes. Execution needs it, and every check is repeated at execution time because the disk may have changed (for example, the file size must still match the preview). A token only works for the kind of operation it was created for: a delete token is refused by the move executor and the other way round.
 4. **Execute and log:** every preview, rejection, execution and failure is written to the `operation_log` table.
-5. **Undo:** a completed move can be reversed if the original location is still free and the file is unchanged. A copy is never deleted automatically; undo only reports where the copy is.
+5. **Undo:** a completed move can be reversed if the original location is still free and the file is unchanged. A copy is never deleted automatically; undo only reports where the copy is. A delete cannot be undone from here (see below).
+
+**Delete** sends the file to the operating system Recycle Bin through `send2trash`. It never deletes permanently. It adds three rules on top of the common steps:
+
+- The command-line tool asks you to **type the file name** to confirm, not just `yes`.
+- Files larger than 100 MB are refused. This number is a cautious guess, not a measured limit.
+- After the call, the file must really be gone from its old path, otherwise the operation is logged as failed and the index is not changed.
+
+A deleted file is marked `deleted` in the index and disappears from search. Undo is manual: restore the file from the Recycle Bin. If you restore it, the next scan marks it active again.
 
 Moving a file updates its path in the index but keeps its `file_id`, so chunks, the FTS index and the FAISS index stay valid and nothing needs to be re-indexed.
 
-Try it on a throwaway folder only. `scripts/fileop.py` uses a separate `sandbox.db` by default:
+Try it on a throwaway folder only. `scripts/fileop.py` and `scripts/delete_file.py` use a separate `sandbox.db` by default:
 
 ```powershell
 python scripts\fileop.py scan D:\path\to\sandbox_folder
@@ -158,11 +166,18 @@ python scripts\fileop.py list
 python scripts\fileop.py move 1 archive
 python scripts\fileop.py log
 python scripts\fileop.py undo 4
+python scripts\delete_file.py 2
 ```
 
-Behaviour checked by automated tests in a temporary folder: preview changes nothing; move updates disk and index; copy keeps the original; no overwrite; `..` and absolute destinations outside the root are rejected; a destination folder with the same name prefix as the root is treated as outside; disabled roots block operations; tokens are single-use, expire, and are rejected when unknown; a file changed after preview is refused; undo restores file and index; undo refuses when the original spot is taken; undo of a copy never deletes it; a moved file is still found by search.
+**Checked by automated tests** (in a temporary folder; the delete tests use a fake trash function, not the real Recycle Bin): preview changes nothing; move updates disk and index; copy keeps the original; no overwrite; `..` and absolute destinations outside the root are rejected; a destination folder with the same name prefix as the root is treated as outside; disabled roots block operations; tokens are single-use, expire, and are rejected when unknown; a token for one operation type is refused by the other executor; a file changed after preview is refused; undo restores file and index; undo refuses when the original spot is taken; undo of a copy never deletes it; a moved file is still found by search; a deleted file disappears from search; a failing or do-nothing trash call leaves the file and the index untouched.
 
-By hand, on a sandbox folder: a move into `archive` succeeded and updated the index, and a move to `..\escape` was rejected and logged with nothing moved.
+**Checked by hand on a sandbox folder:**
+
+- A move into `archive` succeeded and updated the index; `undo` of that move restored it (log status `undone`).
+- A move to `..\escape` was rejected and logged, and nothing was moved.
+- A delete with the correct file name typed succeeded (log status `done`).
+- A delete with `yes` typed instead of the file name printed `Cancelled. Nothing was changed.` and the file stayed.
+- **Not verified by hand:** that the deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests do not use the real Recycle Bin.
 
 ## Findings
 
@@ -186,9 +201,12 @@ Please read these before relying on any number above.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
 - **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
-- **File operations are narrow on purpose.** One file at a time, inside one indexed root. No folder moves, no bulk operations, no cross-root moves.
+- **File operations are narrow on purpose.** One file at a time, inside one indexed root. No folder operations, no bulk operations, no cross-root moves.
+- **Recycle Bin behaviour is only partly verified.** The 100 MB limit is a guess. I have not checked what happens with network drives, removable drives or very large files, where the operating system may delete permanently instead of using the Recycle Bin. Only test on small files in a local folder. Restoring from the real Recycle Bin was not verified by hand.
+- **Delete undo is manual.** After a restore from the Recycle Bin, the index still says `deleted` until the next scan.
 - **Symlink tests did not run.** Two tests that check symlink escapes are skipped on Windows without Developer Mode, so that protection is implemented but not verified here.
 - **Small race window.** The "destination is free" check and the actual move are not atomic. Another program creating that exact file in between could be overwritten. The risk is low for a single-user desktop, but not zero.
+- **Size check is weak.** Before executing, only the file size is compared with the preview. A file replaced by different content of the same size would not be noticed.
 - **Path spelling on Windows.** An absolute destination written with different letter case may be stored in the index with that spelling; the next scan could treat it as a new file. Relative destinations avoid this.
 - **Stale plans stay in the log.** Previews that are never executed remain with status `planned`; they cannot be used after the 5-minute expiry but are not cleaned up.
 - **Undo of copies is manual** by design.
@@ -205,7 +223,7 @@ Requires Python 3.11+.
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e .
-pip install pytest pypdf fonttools sentence-transformers faiss-cpu numpy
+pip install pytest pypdf fonttools sentence-transformers faiss-cpu numpy send2trash
 
 # index a folder
 python scripts\scan.py PATH\TO\FOLDER
@@ -231,9 +249,10 @@ python scripts\check_langid.py
 python scripts\eval_intent.py
 python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
 
-# safe move/copy on a throwaway folder (uses sandbox.db)
+# safe move/copy/delete on a throwaway folder (uses sandbox.db)
 python scripts\fileop.py scan PATH\TO\SANDBOX
 python scripts\fileop.py move FILE_ID archive
+python scripts\delete_file.py FILE_ID
 
 pytest -v
 ```
@@ -245,25 +264,28 @@ The benchmark corpus files themselves are **not** included in this repository (s
 Everything runs locally. Files, the SQLite databases and the FAISS indexes stay on your machine and are excluded from git. The only network access is the one-time model download from Hugging Face.
 
 ## Project layout
-src/khujifs/
-indexing/ scanner, extractors, chunker, indexer
-memory/ SQLite schema and helpers
-retrieval/ keyword (FTS5), filename, dense (FAISS), hybrid (RRF), embedder
-nlp/ Banglish transliteration, language detector, intent classifier
-policy/ path rules: allowed roots, traversal and symlink checks
-ops/ safe move/copy: preview, token, execute, audit log, undo
-eval/ metrics, same/cross-language labels
-scripts/ scan, index, search, find_file, build_embeddings, run_benchmark,
-sweep_weights, translit_demo, check_langid, eval_intent, fileop
-datasets/
-benchmark/ corpus manifest and queries
-intent/ intent commands (dev and held-out)
-tests/ 86 tests (84 pass, 2 skipped on Windows without Developer Mode)
 
+```
+src/khujifs/
+  indexing/    scanner, extractors, chunker, indexer
+  memory/      SQLite schema and helpers
+  retrieval/   keyword (FTS5), filename, dense (FAISS), hybrid (RRF), embedder
+  nlp/         Banglish transliteration, language detector, intent classifier
+  policy/      path rules: allowed roots, traversal and symlink checks
+  ops/         safe move/copy/delete: preview, token, execute, audit log, undo
+  eval/        metrics, same/cross-language labels
+scripts/       scan, index, search, find_file, build_embeddings, run_benchmark,
+               sweep_weights, translit_demo, check_langid, eval_intent,
+               fileop, delete_file
+datasets/
+  benchmark/   corpus manifest and queries
+  intent/      intent commands (dev and held-out)
+tests/         101 tests (99 pass, 2 skipped on Windows without Developer Mode)
+```
 
 ## Roadmap
 
-1. Recycle Bin delete: same preview, token and log flow, with a stricter preview. Undo will be manual ("restore from the Recycle Bin"), because restoring programmatically is unreliable
-2. Connect the intent classifier to the preview step (a command only ever produces a preview, never an action)
-3. Web UI, then optional desktop packaging
-4. Larger and more realistic benchmark, ideally with real user queries and verified labels
+1. Connect the intent classifier to the preview step: a command only ever produces a preview, and the confirmation stays a separate step
+2. Web UI, then optional desktop packaging
+3. Larger and more realistic benchmark, ideally with real user queries and verified labels
+4. Verify Recycle Bin behaviour on other drive types, and bulk operations only after that
