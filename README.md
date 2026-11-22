@@ -158,6 +158,7 @@ Please read these before relying on any number above.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
 - **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
+- **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
 - **Truncation.** Chunks are about 800 characters. The MiniLM model reads roughly 128 tokens, so the end of long chunks may be ignored.
 - **Excluded files.** One PDF using a legacy Bijoy font (garbled text) and two scanned PDFs (no extractable text) were removed. OCR is not implemented.
 - **No tuning of RRF constant or pool size.** Defaults were used (k = 60, pool = 30).
