@@ -377,3 +377,27 @@ UNKNOWN    6      1.000    0.833
 
 DELETE false positives: 0  (this number must stay 0)
 (.venv) PS D:\Workspace\khujifs> git add .
+
+
+(.venv) PS D:\Workspace\khujifs> mkdir D:\Workspace\khujifs_sandbox
+>> Set-Content D:\Workspace\khujifs_sandbox\note1.txt "sandbox test file"
+>>
+>> python scripts\fileop.py scan D:\Workspace\khujifs_sandbox
+>> python scripts\fileop.py list
+>> python scripts\fileop.py move 1 archive
+>> python scripts\fileop.py log
+>> python scripts\fileop.py undo 1
+>> python scripts\fileop.py move 1 ..\escape
+
+
+    Directory: D:\Workspace
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        11/22/2026  12:44 PM                khujifs_sandbox
+{'added': 1, 'updated': 0, 'unchanged': 0, 'missing': 0, 'skipped': 0}
+1 D:\Workspace\khujifs_sandbox\note1.txt
+MOVE: D:\Workspace\khujifs_sandbox\note1.txt
+   -> D:\Workspace\khujifs_sandbox\archive\note1.txt
+Type yes to proceed:
