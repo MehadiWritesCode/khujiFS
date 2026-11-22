@@ -1,8 +1,8 @@
 ﻿# KhujiFS
 
-Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, and a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo.
+Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo, and a command-line chat that turns commands into previews only.
 
-> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete and the benchmark are implemented. Chat commands wired to file operations and a UI are **planned, not built**. The intent classifier is not connected to any file operation yet.
+> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete, a command-line chat and the benchmark are implemented. A web UI is **planned, not built**.
 
 ## Why
 
@@ -19,10 +19,10 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Rule-based Banglish to Bangla transliteration, evaluated as a query transform
 - [x] Language-aware transliteration: a character n-gram detector converts only queries detected as Banglish
 - [x] Benchmark: 60 queries, Recall@5, Recall@10, MRR, same-language vs cross-language
-- [x] Rule-based intent classifier (not yet connected to any file operation)
+- [x] Rule-based intent classifier
 - [x] Safe move/copy: preview, policy checks, single-use approval token, audit log, undo for moves
 - [x] Recycle Bin delete: preview, typed-name confirmation, single-use token, audit log
-- [ ] Chat commands wired to file operations (planned)
+- [x] Command-line chat: commands produce results or a preview; confirmation is a separate step
 - [ ] Web UI, then optional desktop packaging (planned)
 
 ## Benchmark
@@ -123,7 +123,7 @@ Cost of `replace` on Banglish queries against Banglish files (same-language MRR)
 
 ### Intent classification (rule-based)
 
-A rule-based classifier maps a command to SEARCH, LOCATE, DELETE, MOVE, COPY or UNKNOWN and extracts the target (and the destination for move/copy). It only detects intent. **It never deletes or moves anything**, and it is not yet connected to the file operations below.
+A rule-based classifier maps a command to SEARCH, LOCATE, DELETE, MOVE, COPY or UNKNOWN and extracts the target (and the destination for move/copy). It only detects intent; it never changes a file by itself.
 
 Safety bias: when unsure it falls back to SEARCH or UNKNOWN, never to DELETE. Questions (`how to delete files safely`), negations (`doc34 delete korbo na`), two actions in one command, and a delete with no target are never treated as DELETE.
 
@@ -136,7 +136,7 @@ Held-out accuracy by language: English 0.600 (n = 20), Bangla 0.875 (n = 8), Ban
 
 All 11 held-out errors fell back to SEARCH; none was wrongly classified as DELETE, MOVE or COPY. The misses were verbs outside the rule list (`get rid of`, `take`, `put`, `duplicate`, `ফেলে দাও`, `uriye dao`, `rakho`), misspellings (`delet`, `mov`, `whare`), and `find doc34 and delete it`, where my label (UNKNOWN) is debatable.
 
-The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result. Intent errors are meant to be harmless because every move or delete requires a preview and explicit confirmation.
+The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result.
 
 ### Safe move, copy and delete
 
@@ -150,34 +150,42 @@ File operations never run directly. Every operation goes through the same steps:
 
 **Delete** sends the file to the operating system Recycle Bin through `send2trash`. It never deletes permanently. It adds three rules on top of the common steps:
 
-- The command-line tool asks you to **type the file name** to confirm, not just `yes`.
+- The command-line tools ask you to **type the file name** to confirm, not just `yes`.
 - Files larger than 100 MB are refused. This number is a cautious guess, not a measured limit.
 - After the call, the file must really be gone from its old path, otherwise the operation is logged as failed and the index is not changed.
 
-A deleted file is marked `deleted` in the index and disappears from search. Undo is manual: restore the file from the Recycle Bin. If you restore it, the next scan marks it active again.
+A deleted file is marked `deleted` in the index and disappears from search. Undo is manual: restore the file from the Recycle Bin. If you restore it, the next scan marks it active again. There is no built-in restore feature.
 
 Moving a file updates its path in the index but keeps its `file_id`, so chunks, the FTS index and the FAISS index stay valid and nothing needs to be re-indexed.
 
-Try it on a throwaway folder only. `scripts/fileop.py` and `scripts/delete_file.py` use a separate `sandbox.db` by default:
+### Chat commands
+
+`scripts/chat.py` is a command-line chat. `handle_command` classifies the text and returns either search results or a preview. It never executes anything; confirmation is a separate function.
+
+| Command type | What happens |
+|---|---|
+| SEARCH | content search (keyword), list of files |
+| LOCATE | filename search, shows paths |
+| DELETE, MOVE, COPY | the target is looked up **by file name only**, never by content. One match gives a preview; several matches give a list to pick from; more than 8 matches asks for a more specific name |
+| UNKNOWN (negated, questions, two actions, no target) | nothing happens, the user is asked to rephrase |
+
+Further rules: move and copy without a destination produce no preview; delete needs the exact file name typed, move and copy need `yes`; anything else cancels.
+
+Behaviour checked by automated tests: `handle_command` never changes any file or index status for delete, move, copy, negated, unknown-name and missing-destination commands; an ambiguous name asks which file; a full name picks only the exact file; action targets are never taken from content search; a wrong confirmation changes nothing; the right confirmation moves, copies or sends the file to a fake trash; confirming without a preview does nothing.
+
+Checked by hand on a sandbox folder (`scripts/chat.py`): `where is survive.txt` showed the path; `copy survive.txt to backup` showed a preview and created the copy after `yes`; `delete survive.txt` showed a preview and printed `Cancelled` when `yes` was typed instead of the file name; `do not delete survive.txt` produced no preview; `delete zzz.txt` reported that no such file exists.
+
+**Not verified by hand:** that deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests use a fake trash function.
+
+Use a throwaway folder only. These tools use a separate `sandbox.db` by default:
 
 ```powershell
 python scripts\fileop.py scan D:\path\to\sandbox_folder
-python scripts\fileop.py list
+python scripts\chat.py
 python scripts\fileop.py move 1 archive
 python scripts\fileop.py log
-python scripts\fileop.py undo 4
 python scripts\delete_file.py 2
 ```
-
-**Checked by automated tests** (in a temporary folder; the delete tests use a fake trash function, not the real Recycle Bin): preview changes nothing; move updates disk and index; copy keeps the original; no overwrite; `..` and absolute destinations outside the root are rejected; a destination folder with the same name prefix as the root is treated as outside; disabled roots block operations; tokens are single-use, expire, and are rejected when unknown; a token for one operation type is refused by the other executor; a file changed after preview is refused; undo restores file and index; undo refuses when the original spot is taken; undo of a copy never deletes it; a moved file is still found by search; a deleted file disappears from search; a failing or do-nothing trash call leaves the file and the index untouched.
-
-**Checked by hand on a sandbox folder:**
-
-- A move into `archive` succeeded and updated the index; `undo` of that move restored it (log status `undone`).
-- A move to `..\escape` was rejected and logged, and nothing was moved.
-- A delete with the correct file name typed succeeded (log status `done`).
-- A delete with `yes` typed instead of the file name printed `Cancelled. Nothing was changed.` and the file stayed.
-- **Not verified by hand:** that the deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests do not use the real Recycle Bin.
 
 ## Findings
 
@@ -200,7 +208,9 @@ Please read these before relying on any number above.
 - **The mapper and detector were not tuned on these queries.** I saw their output on the benchmark queries but deliberately did not change their rules afterwards, because that would inflate the results. All transliteration numbers are untuned baselines. If the rules are changed later, the new numbers must be reported as tuned.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
-- **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
+- **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). With held-out accuracy 0.725, many natural commands (`take`, `put`, `get rid of`) fall back to SEARCH. That is safe but annoying.
+- **Chat uses keyword search only.** The chat does not use hybrid search or transliteration, so the benchmark results above do not describe what the chat returns.
+- **Chat targets files by name only.** "Delete all PDFs" or "move my malware notes" do not work, on purpose.
 - **File operations are narrow on purpose.** One file at a time, inside one indexed root. No folder operations, no bulk operations, no cross-root moves.
 - **Recycle Bin behaviour is only partly verified.** The 100 MB limit is a guess. I have not checked what happens with network drives, removable drives or very large files, where the operating system may delete permanently instead of using the Recycle Bin. Only test on small files in a local folder. Restoring from the real Recycle Bin was not verified by hand.
 - **Delete undo is manual.** After a restore from the Recycle Bin, the index still says `deleted` until the next scan.
@@ -208,7 +218,7 @@ Please read these before relying on any number above.
 - **Small race window.** The "destination is free" check and the actual move are not atomic. Another program creating that exact file in between could be overwritten. The risk is low for a single-user desktop, but not zero.
 - **Size check is weak.** Before executing, only the file size is compared with the preview. A file replaced by different content of the same size would not be noticed.
 - **Path spelling on Windows.** An absolute destination written with different letter case may be stored in the index with that spelling; the next scan could treat it as a new file. Relative destinations avoid this.
-- **Stale plans stay in the log.** Previews that are never executed remain with status `planned`; they cannot be used after the 5-minute expiry but are not cleaned up.
+- **Stale plans stay in the log.** Every preview writes a `planned` row, even if it is never confirmed. They cannot be used after the 5-minute expiry but are not cleaned up.
 - **Undo of copies is manual** by design.
 - **Truncation.** Chunks are about 800 characters. The MiniLM model reads roughly 128 tokens, so the end of long chunks may be ignored.
 - **Excluded files.** One PDF using a legacy Bijoy font (garbled text) and two scanned PDFs (no extractable text) were removed. OCR is not implemented.
@@ -249,10 +259,9 @@ python scripts\check_langid.py
 python scripts\eval_intent.py
 python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
 
-# safe move/copy/delete on a throwaway folder (uses sandbox.db)
+# chat and file operations on a throwaway folder (uses sandbox.db)
 python scripts\fileop.py scan PATH\TO\SANDBOX
-python scripts\fileop.py move FILE_ID archive
-python scripts\delete_file.py FILE_ID
+python scripts\chat.py
 
 pytest -v
 ```
@@ -273,19 +282,20 @@ src/khujifs/
   nlp/         Banglish transliteration, language detector, intent classifier
   policy/      path rules: allowed roots, traversal and symlink checks
   ops/         safe move/copy/delete: preview, token, execute, audit log, undo
+  chat/        command handling: results or preview, separate confirm step
   eval/        metrics, same/cross-language labels
 scripts/       scan, index, search, find_file, build_embeddings, run_benchmark,
                sweep_weights, translit_demo, check_langid, eval_intent,
-               fileop, delete_file
+               fileop, delete_file, chat
 datasets/
   benchmark/   corpus manifest and queries
   intent/      intent commands (dev and held-out)
-tests/         101 tests (99 pass, 2 skipped on Windows without Developer Mode)
+tests/         122 tests (120 pass, 2 skipped on Windows without Developer Mode)
 ```
 
 ## Roadmap
 
-1. Connect the intent classifier to the preview step: a command only ever produces a preview, and the confirmation stays a separate step
-2. Web UI, then optional desktop packaging
+1. Web UI (search box, results, preview card, confirm step), then optional desktop packaging
+2. Use hybrid search and transliteration in the chat, and re-measure
 3. Larger and more realistic benchmark, ideally with real user queries and verified labels
-4. Verify Recycle Bin behaviour on other drive types, and bulk operations only after that
+4. Decide how to support restoring deleted files, and verify Recycle Bin behaviour on other drive types, before any bulk operations
