@@ -165,6 +165,8 @@ def execute(conn, token: str, now=None) -> Result:
     op_id = row["operation_id"]
     if row["status"] != "planned":
         return Result(False, "this approval token was already used or is no longer valid", op_id)
+    if row["op_type"] not in (MOVE, COPY):
+        return Result(False, "this token belongs to a different kind of operation", op_id)
     if now > row["expires_at"]:
         _finish(conn, op_id, "expired", "approval token expired", now)
         return Result(False, "approval token expired; create a new preview", op_id)
@@ -212,6 +214,9 @@ def undo(conn, operation_id: int, now=None) -> Result:
         return Result(False, "unknown operation id")
     if row["status"] != "done":
         return Result(False, f"only completed operations can be undone (status: {row['status']})",
+                      operation_id)
+    if row["op_type"] == "DELETE":
+        return Result(False, "deleted files are in the Recycle Bin; restore them from there",
                       operation_id)
     if row["op_type"] == COPY:
         return Result(False, f"copies are not removed automatically. The copy is at "
