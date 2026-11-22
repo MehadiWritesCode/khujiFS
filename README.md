@@ -214,7 +214,7 @@ eval/ metrics, same/cross-language labels
 scripts/ scan, index, search, build_embeddings, run_benchmark, sweep_weights,
 translit_demo, check_langid
 datasets/benchmark/ corpus manifest and queries
-tests/ 44 tests
+tests/ 62 tests
 
 ## Roadmap
 
