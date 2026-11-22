@@ -1,8 +1,8 @@
 ﻿# KhujiFS
 
-Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, plus language-aware Banglish transliteration.
+Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, and a safe move/copy layer with preview, approval, audit log and undo.
 
-> **Status: research prototype.** Indexing, keyword/dense/hybrid search, transliteration, language detection and the benchmark are implemented. Natural-language commands, file operations (move/copy/delete) and a UI are **planned, not built**.
+> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy and the benchmark are implemented. Recycle Bin delete, chat commands wired to file operations, and a UI are **planned, not built**.
 
 ## Why
 
@@ -13,14 +13,16 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Folder scanner with SQLite metadata (incremental rescans, missing files marked, never erased)
 - [x] Text extraction for PDF, TXT, MD, with chunking
 - [x] SQLite FTS5 keyword search (BM25), with a tokenizer fixed to keep Bangla vowel signs inside words
+- [x] Filename search (name, then folder path as fallback)
 - [x] Dense search with sentence-transformers and FAISS (two models compared)
 - [x] Hybrid search with weighted Reciprocal Rank Fusion
 - [x] Rule-based Banglish to Bangla transliteration, evaluated as a query transform
 - [x] Language-aware transliteration: a character n-gram detector converts only queries detected as Banglish
 - [x] Benchmark: 60 queries, Recall@5, Recall@10, MRR, same-language vs cross-language
-- [x] Filename search (name, then folder path as fallback)
 - [x] Rule-based intent classifier (not yet connected to any file operation)
-- [ ] Safe move/copy/delete with preview, approval and undo (planned)
+- [x] Safe move/copy: preview, policy checks, single-use approval token, audit log, undo for moves
+- [ ] Recycle Bin delete with preview and confirmation (planned)
+- [ ] Chat commands wired to file operations (planned)
 - [ ] Web UI, then optional desktop packaging (planned)
 
 ## Benchmark
@@ -121,7 +123,7 @@ Cost of `replace` on Banglish queries against Banglish files (same-language MRR)
 
 ### Intent classification (rule-based)
 
-A rule-based classifier maps a command to SEARCH, LOCATE, DELETE, MOVE, COPY or UNKNOWN and extracts the target (and the destination for move/copy). It only detects intent. **It never deletes or moves anything**; file operations are a separate, planned step with preview and approval.
+A rule-based classifier maps a command to SEARCH, LOCATE, DELETE, MOVE, COPY or UNKNOWN and extracts the target (and the destination for move/copy). It only detects intent. **It never deletes or moves anything**, and it is not yet connected to the file operations below.
 
 Safety bias: when unsure it falls back to SEARCH or UNKNOWN, never to DELETE. Questions (`how to delete files safely`), negations (`doc34 delete korbo na`), two actions in one command, and a delete with no target are never treated as DELETE.
 
@@ -134,7 +136,33 @@ Held-out accuracy by language: English 0.600 (n = 20), Bangla 0.875 (n = 8), Ban
 
 All 11 held-out errors fell back to SEARCH; none was wrongly classified as DELETE, MOVE or COPY. The misses were verbs outside the rule list (`get rid of`, `take`, `put`, `duplicate`, `ফেলে দাও`, `uriye dao`, `rakho`), misspellings (`delet`, `mov`, `whare`), and `find doc34 and delete it`, where my label (UNKNOWN) is debatable.
 
-The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result. Intent errors are meant to be harmless because every delete or move will require a preview and explicit confirmation.
+The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result. Intent errors are meant to be harmless because every move or delete requires a preview and explicit confirmation.
+
+### Safe move and copy
+
+File operations never run directly. Every operation goes through the same steps:
+
+1. **Preview:** builds a plan (source, target, size) and changes nothing on disk.
+2. **Policy checks:** the source must be an active, regular, non-symlink file inside an enabled index root; the destination folder must resolve (after `..` and symlinks) to a place inside the same root; an existing file at the destination is never overwritten (the operation is rejected, there is no auto-rename); copies also check free disk space.
+3. **Approval token:** a successful preview returns a random single-use token valid for 5 minutes. Execution needs it, and every check is repeated at execution time because the disk may have changed (for example, the file size must still match the preview).
+4. **Execute and log:** every preview, rejection, execution and failure is written to the `operation_log` table.
+5. **Undo:** a completed move can be reversed if the original location is still free and the file is unchanged. A copy is never deleted automatically; undo only reports where the copy is.
+
+Moving a file updates its path in the index but keeps its `file_id`, so chunks, the FTS index and the FAISS index stay valid and nothing needs to be re-indexed.
+
+Try it on a throwaway folder only. `scripts/fileop.py` uses a separate `sandbox.db` by default:
+
+```powershell
+python scripts\fileop.py scan D:\path\to\sandbox_folder
+python scripts\fileop.py list
+python scripts\fileop.py move 1 archive
+python scripts\fileop.py log
+python scripts\fileop.py undo 4
+```
+
+Behaviour checked by automated tests in a temporary folder: preview changes nothing; move updates disk and index; copy keeps the original; no overwrite; `..` and absolute destinations outside the root are rejected; a destination folder with the same name prefix as the root is treated as outside; disabled roots block operations; tokens are single-use, expire, and are rejected when unknown; a file changed after preview is refused; undo restores file and index; undo refuses when the original spot is taken; undo of a copy never deletes it; a moved file is still found by search.
+
+By hand, on a sandbox folder: a move into `archive` succeeded and updated the index, and a move to `..\escape` was rejected and logged with nothing moved.
 
 ## Findings
 
@@ -158,7 +186,12 @@ Please read these before relying on any number above.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
 - **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
-- **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
+- **File operations are narrow on purpose.** One file at a time, inside one indexed root. No folder moves, no bulk operations, no cross-root moves.
+- **Symlink tests did not run.** Two tests that check symlink escapes are skipped on Windows without Developer Mode, so that protection is implemented but not verified here.
+- **Small race window.** The "destination is free" check and the actual move are not atomic. Another program creating that exact file in between could be overwritten. The risk is low for a single-user desktop, but not zero.
+- **Path spelling on Windows.** An absolute destination written with different letter case may be stored in the index with that spelling; the next scan could treat it as a new file. Relative destinations avoid this.
+- **Stale plans stay in the log.** Previews that are never executed remain with status `planned`; they cannot be used after the 5-minute expiry but are not cleaned up.
+- **Undo of copies is manual** by design.
 - **Truncation.** Chunks are about 800 characters. The MiniLM model reads roughly 128 tokens, so the end of long chunks may be ignored.
 - **Excluded files.** One PDF using a legacy Bijoy font (garbled text) and two scanned PDFs (no extractable text) were removed. OCR is not implemented.
 - **No tuning of RRF constant or pool size.** Defaults were used (k = 60, pool = 30).
@@ -181,8 +214,9 @@ python scripts\index.py
 # build embeddings (first run downloads the model)
 python scripts\build_embeddings.py --model intfloat/multilingual-e5-small
 
-# search by keyword
+# search
 python scripts\search.py "your query"
+python scripts\find_file.py doc34
 
 # benchmark
 # --translit: none | replace | expand | auto-replace | auto-expand
@@ -191,9 +225,15 @@ python scripts\run_benchmark.py --method dense --model intfloat/multilingual-e5-
 python scripts\run_benchmark.py --method hybrid --model intfloat/multilingual-e5-small --translit auto-expand
 python scripts\sweep_weights.py
 
-# inspect transliteration output and language detection
+# inspect transliteration, language detection and intent
 python scripts\translit_demo.py
 python scripts\check_langid.py
+python scripts\eval_intent.py
+python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
+
+# safe move/copy on a throwaway folder (uses sandbox.db)
+python scripts\fileop.py scan PATH\TO\SANDBOX
+python scripts\fileop.py move FILE_ID archive
 
 pytest -v
 ```
@@ -202,23 +242,28 @@ The benchmark corpus files themselves are **not** included in this repository (s
 
 ## Privacy
 
-Everything runs locally. Files, the SQLite database and the FAISS indexes stay on your machine and are excluded from git. The only network access is the one-time model download from Hugging Face.
+Everything runs locally. Files, the SQLite databases and the FAISS indexes stay on your machine and are excluded from git. The only network access is the one-time model download from Hugging Face.
 
 ## Project layout
 src/khujifs/
 indexing/ scanner, extractors, chunker, indexer
 memory/ SQLite schema and helpers
 retrieval/ keyword (FTS5), filename, dense (FAISS), hybrid (RRF), embedder
-nlp/ Banglish transliteration, language detector
+nlp/ Banglish transliteration, language detector, intent classifier
+policy/ path rules: allowed roots, traversal and symlink checks
+ops/ safe move/copy: preview, token, execute, audit log, undo
 eval/ metrics, same/cross-language labels
-scripts/ scan, index, search, build_embeddings, run_benchmark, sweep_weights,
-translit_demo, check_langid
-datasets/benchmark/ corpus manifest and queries
-tests/ 62 tests
+scripts/ scan, index, search, find_file, build_embeddings, run_benchmark,
+sweep_weights, translit_demo, check_langid, eval_intent, fileop
+datasets/
+benchmark/ corpus manifest and queries
+intent/ intent commands (dev and held-out)
+tests/ 86 tests (84 pass, 2 skipped on Windows without Developer Mode)
+
 
 ## Roadmap
 
-1. Move/copy with preview, explicit approval, logging and undo
-2. Recycle Bin delete, only after the steps above are tested
+1. Recycle Bin delete: same preview, token and log flow, with a stricter preview. Undo will be manual ("restore from the Recycle Bin"), because restoring programmatically is unreliable
+2. Connect the intent classifier to the preview step (a command only ever produces a preview, never an action)
 3. Web UI, then optional desktop packaging
 4. Larger and more realistic benchmark, ideally with real user queries and verified labels
