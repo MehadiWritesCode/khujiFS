@@ -326,3 +326,24 @@ ALL                60     0.681      0.814  0.793
 
 n = number of queries that have at least one file of that kind.
 (.venv) PS D:\Workspace\khujifs>
+
+>> python scripts\eval_intent.py
+Active code page: 65001
+..............................................................                                                                                      [100%]
+62 passed in 1.91s
+
+accuracy: 96/96 = 1.000
+  bangla    27/27 = 1.000
+  banglish  27/27 = 1.000
+  english   42/42 = 1.000
+
+intent     n  precision   recall
+SEARCH    23      1.000    1.000
+LOCATE    14      1.000    1.000
+DELETE    21      1.000    1.000
+MOVE      14      1.000    1.000
+COPY      10      1.000    1.000
+UNKNOWN   14      1.000    1.000
+
+DELETE false positives: 0  (this number must stay 0)
+(.venv) PS D:\Workspace\khujifs>

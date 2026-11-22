@@ -1,0 +1,97 @@
+﻿language,text,intent
+english,find the pdf about malware analysis,SEARCH
+english,search files mentioning supabase,SEARCH
+english,show my nextjs projects,SEARCH
+english,where is my feedguard report,SEARCH
+english,how to delete files safely,SEARCH
+english,what is a recycle bin,SEARCH
+english,notes about the team meeting,SEARCH
+english,find files about copy protection,SEARCH
+english,cricket match and fans,SEARCH
+bangla,মালওয়্যার নিয়ে লেখা পিডিএফ খুঁজে দাও,SEARCH
+bangla,শিক্ষার গুরুত্ব,SEARCH
+bangla,আমার রিপোর্ট ফাইলটা কোথায়,SEARCH
+bangla,পানি সংরক্ষণ নিয়ে নোট দেখাও,SEARCH
+bangla,কীভাবে ফাইল মুছতে হয়,SEARCH
+bangla,বন্যার প্রস্তুতি,SEARCH
+bangla,ক্রিকেট নিয়ে ফাইল খুঁজে দাও,SEARCH
+banglish,amar malware pdf ta khuje dao,SEARCH
+banglish,shikkhar gurutto niye file,SEARCH
+banglish,pani bachanor upay,SEARCH
+banglish,boi porar upokarita,SEARCH
+banglish,vromon porikolpona,SEARCH
+banglish,kivabe file delete kore,SEARCH
+banglish,team meeting er note khuje dao,SEARCH
+english,where is doc34,LOCATE
+english,where is doc34.txt,LOCATE
+english,locate report2024.pdf,LOCATE
+english,where can i find doc12.md,LOCATE
+english,where is doc34 located?,LOCATE
+english,path of doc07.pdf,LOCATE
+bangla,doc34 কোথায় আছে,LOCATE
+bangla,doc12.md ফাইলটা কোথায়,LOCATE
+bangla,report2024.pdf কোথায়,LOCATE
+bangla,doc34.txt এর path দাও,LOCATE
+banglish,doc34 kothay ache,LOCATE
+banglish,doc12.md file ta kothay,LOCATE
+banglish,report2024.pdf kothay,LOCATE
+banglish,doc34 er path dao,LOCATE
+english,delete doc34,DELETE
+english,delete doc34.txt,DELETE
+english,remove doc12.md,DELETE
+english,please delete doc34,DELETE
+english,delete report2024.pdf now,DELETE
+english,send doc34 to the recycle bin,DELETE
+english,trash doc34,DELETE
+english,erase doc07.pdf,DELETE
+english,delete the file doc34.txt,DELETE
+bangla,doc34 মুছে ফেলো,DELETE
+bangla,doc34.txt মুছো,DELETE
+bangla,doc12.md ডিলিট করো,DELETE
+bangla,report2024.pdf মুছে দাও,DELETE
+bangla,doc34 মুছে ফেলুন,DELETE
+bangla,doc07.pdf রিমুভ করো,DELETE
+banglish,doc34 delete koro,DELETE
+banglish,doc34 muche dao,DELETE
+banglish,doc12.md muche felo,DELETE
+banglish,report2024.pdf delete kore dao,DELETE
+banglish,doc34 remove koro,DELETE
+banglish,doc07.pdf recycle bin e pathao,DELETE
+english,move doc34 to Research,MOVE
+english,move doc34.txt to Research/Malware,MOVE
+english,move report2024.pdf into archive,MOVE
+english,relocate doc12.md to Projects,MOVE
+english,shift doc34 to Backup,MOVE
+english,move doc34 to the folder Research,MOVE
+bangla,doc34 Research-এ সরাও,MOVE
+bangla,doc34.txt Archive-এ মুভ করো,MOVE
+bangla,report2024.pdf সরিয়ে দাও,MOVE
+bangla,doc12.md Projects-এ সরিয়ে নাও,MOVE
+banglish,doc34 Research e move koro,MOVE
+banglish,doc34.txt Archive-e soriye dao,MOVE
+banglish,report2024.pdf sorao,MOVE
+banglish,doc12.md Projects e move kore dao,MOVE
+english,copy doc34 to Backup,COPY
+english,copy report2024.pdf into archive,COPY
+english,make a copy of doc12.md,COPY
+english,copy doc34.txt to Research/Malware,COPY
+bangla,doc34 কপি করো,COPY
+bangla,report2024.pdf Backup-এ কপি করো,COPY
+bangla,doc12.md এর কপি বানাও,COPY
+banglish,doc34 copy koro,COPY
+banglish,report2024.pdf Backup-e copy koro,COPY
+banglish,doc12.md er copy banao,COPY
+english,organize the pdfs in downloads,UNKNOWN
+english,rename doc34 to report,UNKNOWN
+english,compress doc34,UNKNOWN
+bangla,ফাইলগুলো গুছিয়ে দাও,UNKNOWN
+banglish,doc34 rename koro,UNKNOWN
+english,do not delete doc34,UNKNOWN
+english,never delete doc34,UNKNOWN
+banglish,doc34 delete korbo na,UNKNOWN
+bangla,doc34 মুছো না,UNKNOWN
+bangla,doc34 মুছতে চাই না,UNKNOWN
+english,move doc34 and delete doc35,UNKNOWN
+banglish,doc34 copy kore delete koro,UNKNOWN
+english,delete,UNKNOWN
+english,???,UNKNOWN

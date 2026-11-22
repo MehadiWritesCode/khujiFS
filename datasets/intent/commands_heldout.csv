@@ -1,0 +1,41 @@
+﻿language,text,intent
+english,get rid of doc34.txt,DELETE
+english,delete doc34 please,DELETE
+english,can you find my notes on cricket,SEARCH
+english,i want to delete doc34.txt,DELETE
+english,take doc34 to the Backup folder,MOVE
+english,put doc12.md into Projects,MOVE
+english,duplicate doc34 to Backup,COPY
+english,find doc34 and delete it,UNKNOWN
+english,where did i save the malware report,SEARCH
+english,whare is doc34,LOCATE
+english,delet doc34,DELETE
+english,mov doc34 to Research,MOVE
+english,copy doc34,COPY
+english,do not move doc34,UNKNOWN
+english,delete all pdf files,DELETE
+english,what does the file doc34 contain,SEARCH
+english,remove the duplicate pdfs,DELETE
+english,show me where doc34 is,LOCATE
+english,is doc34 deleted,SEARCH
+english,throw doc34 in the trash,DELETE
+bangla,doc34 ফেলে দাও,DELETE
+bangla,doc34 টা সরিয়ে Research এ রাখো,MOVE
+bangla,আমার ক্রিকেট ফাইলটা কই,SEARCH
+bangla,doc34 এর একটা কপি Backup এ রাখো,COPY
+bangla,doc34 delete করে দাও,DELETE
+bangla,doc34 মুছবো না,UNKNOWN
+bangla,পরিবেশ নিয়ে কোনো ফাইল আছে কি,SEARCH
+bangla,doc34 কোথায় রাখছি,LOCATE
+banglish,doc34 ta uriye dao,DELETE
+banglish,doc34 ke bin e fele dao,DELETE
+banglish,doc34 Research folder e rakho,MOVE
+banglish,doc34 er ekta copy Backup e rakho,COPY
+banglish,malware niye kono pdf ache,SEARCH
+banglish,doc34 kothay rekhechi,LOCATE
+banglish,doc34 mucho na,UNKNOWN
+banglish,doc34 delete kore felo,DELETE
+banglish,amar report ta kothay,SEARCH
+banglish,doc34 move koro na,UNKNOWN
+banglish,delete koro,UNKNOWN
+banglish,doc34 doc35 delete koro,DELETE
