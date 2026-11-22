@@ -18,8 +18,8 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Rule-based Banglish to Bangla transliteration, evaluated as a query transform
 - [x] Language-aware transliteration: a character n-gram detector converts only queries detected as Banglish
 - [x] Benchmark: 60 queries, Recall@5, Recall@10, MRR, same-language vs cross-language
-- [ ] Filename search (planned)
-- [ ] Intent classifier and chat commands (planned)
+- [x] Filename search (name, then folder path as fallback)
+- [x] Rule-based intent classifier (not yet connected to any file operation)
 - [ ] Safe move/copy/delete with preview, approval and undo (planned)
 - [ ] Web UI, then optional desktop packaging (planned)
 
@@ -119,6 +119,23 @@ Cost of `replace` on Banglish queries against Banglish files (same-language MRR)
 
 **Known mapper errors** (not fixed on purpose, see Limitations): no distinction between `শ/ষ/স`, `ড/ড়/র`, `ণ/ন`; `krishi` becomes `ক্রিশি` instead of `কৃষি`; `porar` becomes `পরার` instead of `পড়ার`; `gurutto` becomes `গুরুত্ত` instead of `গুরুত্ব`.
 
+### Intent classification (rule-based)
+
+A rule-based classifier maps a command to SEARCH, LOCATE, DELETE, MOVE, COPY or UNKNOWN and extracts the target (and the destination for move/copy). It only detects intent. **It never deletes or moves anything**; file operations are a separate, planned step with preview and approval.
+
+Safety bias: when unsure it falls back to SEARCH or UNKNOWN, never to DELETE. Questions (`how to delete files safely`), negations (`doc34 delete korbo na`), two actions in one command, and a delete with no target are never treated as DELETE.
+
+| Set | Size | Accuracy | DELETE false positives |
+|---|---|---|---|
+| dev (written together with the rules) | 96 | 1.000 | 0 |
+| held-out (verbs and spellings deliberately outside the rules) | 40 | **0.725** | **0** |
+
+Held-out accuracy by language: English 0.600 (n = 20), Bangla 0.875 (n = 8), Banglish 0.833 (n = 12). Held-out recall per intent: DELETE 0.692, MOVE 0.200, COPY 0.750, LOCATE 0.750.
+
+All 11 held-out errors fell back to SEARCH; none was wrongly classified as DELETE, MOVE or COPY. The misses were verbs outside the rule list (`get rid of`, `take`, `put`, `duplicate`, `ফেলে দাও`, `uriye dao`, `rakho`), misspellings (`delet`, `mov`, `whare`), and `find doc34 and delete it`, where my label (UNKNOWN) is debatable.
+
+The dev score proves nothing, since rules and data were written together. The rules were **not** changed after seeing the held-out result. Intent errors are meant to be harmless because every delete or move will require a preview and explicit confirmation.
+
 ## Findings
 
 1. **Spelling variation hurts keyword search; e5 is much more robust.** On Banglish queries with varied spelling, same-language Recall@5 was 0.750 for keyword and 0.875 for e5.
@@ -140,6 +157,7 @@ Please read these before relying on any number above.
 - **The mapper and detector were not tuned on these queries.** I saw their output on the benchmark queries but deliberately did not change their rules afterwards, because that would inflate the results. All transliteration numbers are untuned baselines. If the rules are changed later, the new numbers must be reported as tuned.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
+- **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). Real users will phrase commands differently.
 - **Truncation.** Chunks are about 800 characters. The MiniLM model reads roughly 128 tokens, so the end of long chunks may be ignored.
 - **Excluded files.** One PDF using a legacy Bijoy font (garbled text) and two scanned PDFs (no extractable text) were removed. OCR is not implemented.
 - **No tuning of RRF constant or pool size.** Defaults were used (k = 60, pool = 30).
@@ -189,7 +207,7 @@ Everything runs locally. Files, the SQLite database and the FAISS indexes stay o
 src/khujifs/
 indexing/ scanner, extractors, chunker, indexer
 memory/ SQLite schema and helpers
-retrieval/ keyword (FTS5), dense (FAISS), hybrid (RRF), embedder
+retrieval/ keyword (FTS5), filename, dense (FAISS), hybrid (RRF), embedder
 nlp/ Banglish transliteration, language detector
 eval/ metrics, same/cross-language labels
 scripts/ scan, index, search, build_embeddings, run_benchmark, sweep_weights,
@@ -199,9 +217,7 @@ tests/ 44 tests
 
 ## Roadmap
 
-1. Filename search (match on file names, not only content)
-2. Intent classifier (search, locate, move, delete)
-3. Move/copy with preview, explicit approval, logging and undo
-4. Recycle Bin delete, only after the steps above are tested
-5. Web UI, then optional desktop packaging
-6. Larger and more realistic benchmark, ideally with real user queries and verified labels
+1. Move/copy with preview, explicit approval, logging and undo
+2. Recycle Bin delete, only after the steps above are tested
+3. Web UI, then optional desktop packaging
+4. Larger and more realistic benchmark, ideally with real user queries and verified labels

@@ -347,3 +347,33 @@ UNKNOWN   14      1.000    1.000
 
 DELETE false positives: 0  (this number must stay 0)
 (.venv) PS D:\Workspace\khujifs>
+
+
+>> python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
+MISS [english] 'get rid of doc34.txt': expected DELETE, got SEARCH
+MISS [english] 'take doc34 to the Backup folder': expected MOVE, got SEARCH
+MISS [english] 'put doc12.md into Projects': expected MOVE, got SEARCH
+MISS [english] 'duplicate doc34 to Backup': expected COPY, got SEARCH
+MISS [english] 'find doc34 and delete it': expected UNKNOWN, got SEARCH
+MISS [english] 'whare is doc34': expected LOCATE, got SEARCH
+MISS [english] 'delet doc34': expected DELETE, got SEARCH
+MISS [english] 'mov doc34 to Research': expected MOVE, got SEARCH
+MISS [bangla] 'doc34 ফেলে দাও': expected DELETE, got SEARCH
+MISS [banglish] 'doc34 ta uriye dao': expected DELETE, got SEARCH
+MISS [banglish] 'doc34 Research folder e rakho': expected MOVE, got SEARCH
+
+accuracy: 29/40 = 0.725
+  bangla    7/8 = 0.875
+  banglish  10/12 = 0.833
+  english   12/20 = 0.600
+
+intent     n  precision   recall
+SEARCH     8      0.421    1.000
+LOCATE     4      1.000    0.750
+DELETE    13      1.000    0.692
+MOVE       5      1.000    0.200
+COPY       4      1.000    0.750
+UNKNOWN    6      1.000    0.833
+
+DELETE false positives: 0  (this number must stay 0)
+(.venv) PS D:\Workspace\khujifs> git add .
