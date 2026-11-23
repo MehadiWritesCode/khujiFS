@@ -5,44 +5,111 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KhujiFS</title>
 <style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1b; --muted:#666; --card:#f4f4f6; --line:#d6d6dc; --accent:#1f6feb; --danger:#c62828; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#121214; --fg:#eaeaea; --muted:#9a9aa3; --card:#1d1d21; --line:#33333a; --accent:#58a6ff; --danger:#ef5350; }
+  :root {
+    color-scheme: light dark;
+    --bg:#f5f6fa; --surface:#ffffff; --fg:#14161c; --muted:#6b7280; --line:#e3e6ee;
+    --accent:#4f6bff; --accent2:#8b5cf6; --danger:#e5484d; --ok:#2f9e5b;
+    --shadow:0 1px 2px rgba(20,22,28,.06), 0 8px 24px rgba(20,22,28,.06);
   }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
-  h1 { margin:0 0 4px; font-size:1.5rem; }
-  .sub { color:var(--muted); margin:0 0 16px; font-size:.9rem; }
-  form { display:flex; gap:8px; }
-  input[type=text] { flex:1; padding:10px 12px; font-size:1rem; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); }
-  button { padding:10px 16px; font-size:1rem; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0e0f13; --surface:#17181e; --fg:#eceef4; --muted:#9097a6; --line:#272a33;
+      --accent:#7b90ff; --accent2:#a78bfa; --danger:#ff6b70; --ok:#4cc38a;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+    font:16px/1.55 system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Bengali", sans-serif; }
+  main { max-width:780px; margin:0 auto; padding:28px 18px 80px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:26px; }
+  .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+    color:#fff; font-weight:700; font-size:1.2rem;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:var(--shadow); }
+  h1 { margin:0; font-size:1.35rem; letter-spacing:-.01em; }
+  .tag { margin:0; color:var(--muted); font-size:.85rem; }
+  .pill { margin-left:auto; padding:4px 12px; border:1px solid var(--line); border-radius:999px;
+    background:var(--surface); color:var(--muted); font-size:.8rem; }
+  form { display:flex; gap:10px; background:var(--surface); border:1px solid var(--line);
+    border-radius:16px; padding:8px; box-shadow:var(--shadow); }
+  form:focus-within { border-color:var(--accent); }
+  form svg { align-self:center; margin-left:8px; color:var(--muted); flex:none; }
+  input[type=text] { flex:1; min-width:0; border:0; outline:0; background:transparent;
+    color:var(--fg); font:inherit; padding:10px 6px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:12px; padding:10px 18px;
+    color:#fff; cursor:pointer; background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+  button:hover:not(:disabled) { filter:brightness(1.08); }
   button:disabled { opacity:.4; cursor:not-allowed; }
   button.danger { background:var(--danger); }
-  button.plain { background:var(--card); color:var(--fg); border:1px solid var(--line); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:12px 0; }
-  .name { font-weight:600; }
-  .path, .snippet { color:var(--muted); font-size:.85rem; word-break:break-all; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
-  .banner { margin:0 0 16px; padding:6px 10px; border-radius:8px; background:var(--card); border:1px solid var(--line); font-size:.85rem; }
-  .ok { color:#2e7d32; } .bad { color:var(--danger); }
-  .hint { color:var(--muted); font-size:.85rem; margin-top:12px; }
+  button.plain { background:transparent; color:var(--fg); border:1px solid var(--line); font-weight:500; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:14px 2px 6px; }
+  .chip { padding:5px 12px; border-radius:999px; border:1px solid var(--line);
+    background:var(--surface); color:var(--muted); font-size:.82rem; font-weight:500; }
+  .chip:hover { color:var(--fg); border-color:var(--accent); }
+  #out { margin-top:18px; }
+  .count { color:var(--muted); font-size:.85rem; margin:0 2px 10px; }
+  .card { display:flex; gap:14px; align-items:flex-start; background:var(--surface);
+    border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px;
+    box-shadow:var(--shadow); transition:transform .12s ease, border-color .12s ease; }
+  .card:hover { transform:translateY(-1px); border-color:var(--accent); }
+  .badge { flex:none; min-width:46px; text-align:center; padding:6px 0; border-radius:10px;
+    font-size:.72rem; font-weight:700; letter-spacing:.04em; color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .body { flex:1; min-width:0; }
+  .name { font-weight:600; word-break:break-word; }
+  .path, .snippet { color:var(--muted); font-size:.82rem; word-break:break-all; }
+  .snippet { margin-top:4px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .row input[type=text] { flex:1; min-width:180px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); padding:9px 12px; }
+  .preview { border-left:4px solid var(--accent); }
+  .preview.delete { border-left-color:var(--danger); }
+  .preview .badge { color:var(--accent); }
+  .preview.delete .badge { color:var(--danger); background:color-mix(in srgb, var(--danger) 14%, transparent); }
+  .warn { margin-top:8px; font-size:.85rem; color:var(--danger); }
+  .note { padding:12px 16px; border-radius:12px; border:1px solid var(--line); background:var(--surface); }
+  .note.ok { border-color:var(--ok); color:var(--ok); }
+  .note.bad { border-color:var(--danger); color:var(--danger); }
+  .state { display:flex; align-items:center; gap:10px; color:var(--muted); padding:18px 4px; }
+  .spin { width:18px; height:18px; border-radius:50%; border:3px solid var(--line);
+    border-top-color:var(--accent); animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .hint { color:var(--muted); font-size:.8rem; margin-top:28px; text-align:center; }
 </style>
 </head>
 <body>
 <main>
-  <h1>KhujiFS</h1>
-  <p class="sub">Search and manage files. Delete, move and copy always show a preview first.</p>
-  <div class="banner" id="banner">Loading...</div>
+  <header>
+    <div class="logo">K</div>
+    <div><h1>KhujiFS</h1><p class="tag">Search and manage your files</p></div>
+    <span class="pill" id="db">database: ...</span>
+  </header>
+
   <form id="form">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input type="text" id="text" autocomplete="off" autofocus
-           placeholder="e.g. find malware notes, where is doc34.txt, delete doc34.txt">
-    <button type="submit">Go</button>
+           placeholder="Search, locate, move, copy or delete a file">
+    <button type="submit" id="go">Go</button>
   </form>
+
+  <div class="chips" id="chips"></div>
   <div id="out"></div>
   <p class="hint">Nothing changes until you confirm a preview. Deleted files go to the Recycle Bin.</p>
 </main>
+
 <script>
 const out = document.getElementById('out');
+const input = document.getElementById('text');
+const goBtn = document.getElementById('go');
+const EXAMPLES = ['find malware notes', 'where is survive.txt', 'copy survive.txt to backup', 'delete survive.txt'];
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
 
 async function api(url, body) {
   const res = await fetch(url, {
@@ -54,98 +121,122 @@ async function api(url, body) {
   return res.json();
 }
 
-function el(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
+function note(text, cls) { out.replaceChildren(el('div', text, 'note ' + (cls || ''))); }
+
+function busy(on) {
+  goBtn.disabled = on;
+  if (on) {
+    const s = el('div', undefined, 'state');
+    s.appendChild(el('div', undefined, 'spin'));
+    s.appendChild(el('span', 'Working...'));
+    out.replaceChildren(s);
+  }
+}
+
+function ext(name) {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? name.slice(i + 1, i + 5).toUpperCase() : 'FILE';
 }
 
 function fileCard(file) {
   const card = el('div', undefined, 'card');
-  card.appendChild(el('div', file.name, 'name'));
-  card.appendChild(el('div', file.path, 'path'));
-  if (file.snippet) card.appendChild(el('div', file.snippet, 'snippet'));
-  return card;
+  card.appendChild(el('div', ext(file.name), 'badge'));
+  const body = el('div', undefined, 'body');
+  body.appendChild(el('div', file.name, 'name'));
+  body.appendChild(el('div', file.path, 'path'));
+  if (file.snippet) body.appendChild(el('div', file.snippet, 'snippet'));
+  card.appendChild(body);
+  return { card, body };
 }
 
-function showMessage(text, cls) {
-  out.replaceChildren(el('p', text, cls));
+function previewCard(data) {
+  const plan = data.plan;
+  const isDelete = !!plan.type_name;
+  const card = el('div', undefined, 'card preview' + (isDelete ? ' delete' : ''));
+  card.appendChild(el('div', plan.op, 'badge'));
+  const body = el('div', undefined, 'body');
+  body.appendChild(el('div', plan.op + ' - preview only', 'name'));
+  body.appendChild(el('div', 'File: ' + plan.source, 'path'));
+  body.appendChild(el('div', 'To: ' + plan.target, 'path'));
+  body.appendChild(el('div', 'Size: ' + plan.size + ' bytes', 'path'));
+  if (isDelete) body.appendChild(el('div', 'The file goes to the Recycle Bin. Type its name to enable the button.', 'warn'));
+
+  const row = el('div', undefined, 'row');
+  const go = el('button', isDelete ? 'Send to Recycle Bin' : 'Confirm ' + plan.op.toLowerCase());
+  let typed = null;
+  if (isDelete) {
+    go.className = 'danger';
+    go.disabled = true;
+    typed = el('input');
+    typed.type = 'text';
+    typed.placeholder = plan.type_name;
+    typed.oninput = () => { go.disabled = typed.value.trim() !== plan.type_name; };
+    row.appendChild(typed);
+  }
+  const cancel = el('button', 'Cancel', 'plain');
+  cancel.onclick = () => note('Cancelled. Nothing was changed.');
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const res = await api('/api/confirm', { preview_id: data.preview_id, typed: typed ? typed.value : 'yes' });
+      note(res.message, res.ok ? 'ok' : 'bad');
+    } catch (e) { note(e.message, 'bad'); }
+  };
+  row.appendChild(go);
+  row.appendChild(cancel);
+  body.appendChild(row);
+  card.appendChild(body);
+  return card;
 }
 
 function render(data) {
   out.replaceChildren();
-  if (data.message) out.appendChild(el('p', data.message));
-
   if (data.kind === 'results') {
-    data.results.forEach(f => out.appendChild(fileCard(f)));
-  }
-
-  if (data.kind === 'choose') {
+    out.appendChild(el('p', data.message, 'count'));
+    data.results.forEach(f => out.appendChild(fileCard(f).card));
+  } else if (data.kind === 'choose') {
+    out.appendChild(el('p', data.message, 'count'));
     data.results.forEach(f => {
-      const card = fileCard(f);
+      const { card, body } = fileCard(f);
       const row = el('div', undefined, 'row');
       const pick = el('button', 'Select');
       pick.onclick = async () => {
+        busy(true);
         try { render(await api('/api/choose', { choice_id: data.choice_id, file_id: f.file_id })); }
-        catch (e) { showMessage(e.message, 'bad'); }
+        catch (e) { note(e.message, 'bad'); }
+        finally { busy(false); }
       };
       row.appendChild(pick);
-      card.appendChild(row);
+      body.appendChild(row);
       out.appendChild(card);
     });
-  }
-
-  if (data.kind === 'preview') {
-    const plan = data.plan;
-    const card = el('div', undefined, 'card');
-    card.appendChild(el('div', plan.op + ' (preview only)', 'name'));
-    card.appendChild(el('div', 'File: ' + plan.source, 'path'));
-    card.appendChild(el('div', 'To: ' + plan.target, 'path'));
-    card.appendChild(el('div', 'Size: ' + plan.size + ' bytes', 'path'));
-    const row = el('div', undefined, 'row');
-    let typed = null;
-    const go = el('button', plan.type_name ? 'Send to Recycle Bin' : 'Confirm ' + plan.op.toLowerCase());
-    if (plan.type_name) {
-      go.className = 'danger';
-      go.disabled = true;
-      typed = el('input');
-      typed.type = 'text';
-      typed.placeholder = 'Type the file name: ' + plan.type_name;
-      typed.style.flex = '1';
-      typed.oninput = () => { go.disabled = typed.value.trim() !== plan.type_name; };
-      row.appendChild(typed);
-    }
-    const cancel = el('button', 'Cancel', 'plain');
-    cancel.onclick = () => showMessage('Cancelled. Nothing was changed.');
-    go.onclick = async () => {
-      go.disabled = true;
-      try {
-        const res = await api('/api/confirm', {
-          preview_id: data.preview_id,
-          typed: typed ? typed.value : 'yes'
-        });
-        showMessage(res.message, res.ok ? 'ok' : 'bad');
-      } catch (e) { showMessage(e.message, 'bad'); }
-    };
-    row.appendChild(go);
-    row.appendChild(cancel);
-    card.appendChild(row);
-    out.appendChild(card);
+  } else if (data.kind === 'preview') {
+    out.appendChild(previewCard(data));
+  } else {
+    out.appendChild(el('div', data.message || 'Nothing to show.', 'note'));
   }
 }
 
-document.getElementById('form').onsubmit = async (ev) => {
-  ev.preventDefault();
-  const text = document.getElementById('text').value.trim();
+async function run(text) {
   if (!text) return;
+  busy(true);
   try { render(await api('/api/command', { text })); }
-  catch (e) { showMessage(e.message, 'bad'); }
-};
+  catch (e) { note(e.message, 'bad'); }
+  finally { goBtn.disabled = false; }
+}
 
-fetch('/api/info').then(r => r.json()).then(i => {
-  document.getElementById('banner').textContent = 'Database: ' + i.database;
-}).catch(() => { document.getElementById('banner').textContent = 'Database: unknown'; });
+document.getElementById('form').onsubmit = (ev) => { ev.preventDefault(); run(input.value.trim()); };
+
+EXAMPLES.forEach(text => {
+  const chip = el('button', text, 'chip plain');
+  chip.type = 'button';
+  chip.onclick = () => { input.value = text; run(text); };
+  document.getElementById('chips').appendChild(chip);
+});
+
+fetch('/api/info').then(r => r.json())
+  .then(i => { document.getElementById('db').textContent = 'database: ' + i.database; })
+  .catch(() => { document.getElementById('db').textContent = 'database: unknown'; });
 </script>
 </body>
 </html>

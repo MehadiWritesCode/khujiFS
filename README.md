@@ -1,8 +1,8 @@
 ﻿# KhujiFS
 
-Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo, and a command-line chat that turns commands into previews only.
+Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo, a command-line chat, and a local web UI that also runs in a desktop window.
 
-> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete, a command-line chat and the benchmark are implemented. A web UI is **planned, not built**.
+> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete, a command-line chat, a local web UI with a desktop window, and the benchmark are implemented. A packaged installer (`.exe`) is **planned, not built**.
 
 ## Why
 
@@ -23,7 +23,8 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Safe move/copy: preview, policy checks, single-use approval token, audit log, undo for moves
 - [x] Recycle Bin delete: preview, typed-name confirmation, single-use token, audit log
 - [x] Command-line chat: commands produce results or a preview; confirmation is a separate step
-- [ ] Web UI, then optional desktop packaging (planned)
+- [x] Local web UI (FastAPI + one HTML page) and a desktop window (pywebview)
+- [ ] Packaged `.exe` / installer (planned)
 
 ## Benchmark
 
@@ -150,7 +151,7 @@ File operations never run directly. Every operation goes through the same steps:
 
 **Delete** sends the file to the operating system Recycle Bin through `send2trash`. It never deletes permanently. It adds three rules on top of the common steps:
 
-- The command-line tools ask you to **type the file name** to confirm, not just `yes`.
+- The tools ask you to **type the file name** to confirm, not just `yes`.
 - Files larger than 100 MB are refused. This number is a cautious guess, not a measured limit.
 - After the call, the file must really be gone from its old path, otherwise the operation is logged as failed and the index is not changed.
 
@@ -160,7 +161,7 @@ Moving a file updates its path in the index but keeps its `file_id`, so chunks, 
 
 ### Chat commands
 
-`scripts/chat.py` is a command-line chat. `handle_command` classifies the text and returns either search results or a preview. It never executes anything; confirmation is a separate function.
+`handle_command` classifies the text and returns either search results or a preview. It never executes anything; confirmation is a separate function. The same logic is used by the command-line chat (`scripts/chat.py`) and by the web UI.
 
 | Command type | What happens |
 |---|---|
@@ -173,7 +174,24 @@ Further rules: move and copy without a destination produce no preview; delete ne
 
 Behaviour checked by automated tests: `handle_command` never changes any file or index status for delete, move, copy, negated, unknown-name and missing-destination commands; an ambiguous name asks which file; a full name picks only the exact file; action targets are never taken from content search; a wrong confirmation changes nothing; the right confirmation moves, copies or sends the file to a fake trash; confirming without a preview does nothing.
 
-Checked by hand on a sandbox folder (`scripts/chat.py`): `where is survive.txt` showed the path; `copy survive.txt to backup` showed a preview and created the copy after `yes`; `delete survive.txt` showed a preview and printed `Cancelled` when `yes` was typed instead of the file name; `do not delete survive.txt` produced no preview; `delete zzz.txt` reported that no such file exists.
+### Web UI and desktop window
+
+`scripts/serve.py` starts a small FastAPI server and one HTML page (search box, file cards, preview card, confirm step). `scripts/desktop.py` starts the same server on a free port and shows the page in a native window (pywebview, which uses Edge WebView2 on Windows) instead of a browser tab. Closing the window stops the server.
+
+Design choices that matter for safety:
+
+- The server binds to `127.0.0.1` only and uses `sandbox.db` by default.
+- The approval token never reaches the browser. The page only receives a random `preview_id`; the token stays in server memory. Each `preview_id` works once, expires after 5 minutes, and a wrong confirmation uses it up.
+- For delete, the confirm button stays disabled until the exact file name is typed, and the server checks the name again.
+- A pick-list only accepts files that were actually offered in that list.
+- Two checks against attacks from other websites: the `Host` header must be `127.0.0.1` or `localhost`, and every POST needs an `X-KhujiFS: 1` header. This is not a login.
+- File names and snippets are inserted into the page with `textContent`, never as HTML.
+
+Behaviour checked by automated API tests (with a fake trash): the page loads; a POST without the custom header is refused; an unexpected host is refused; a delete preview does not expose the token; a wrong name cancels and uses up the preview; the right name sends the file to the fake trash; the move flow works; an ambiguous name offers a choice; a choice outside the offered files is refused; unknown or expired ids are refused; the pending store expires, is single-use and drops the oldest entry when full.
+
+**Checked by hand:** the page loads in a browser at `127.0.0.1:8000` (dark mode) and the desktop window opens and is usable. I did not record the result of each individual check (for example, that the delete button stays disabled until the right name is typed). The page was redesigned after that; the new look has not been reviewed beyond a first run.
+
+**Also checked by hand on a sandbox folder (command-line chat and tools):** a move into `archive` succeeded and its undo restored the file (log status `undone`); a move to `..\escape` was rejected and logged; a delete with the correct name typed succeeded; a delete with `yes` typed printed `Cancelled` and the file stayed; in the chat, `copy ... to backup` created the copy after `yes`, `do not delete ...` produced no preview, and `delete zzz.txt` reported that no such file exists.
 
 **Not verified by hand:** that deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests use a fake trash function.
 
@@ -182,9 +200,7 @@ Use a throwaway folder only. These tools use a separate `sandbox.db` by default:
 ```powershell
 python scripts\fileop.py scan D:\path\to\sandbox_folder
 python scripts\chat.py
-python scripts\fileop.py move 1 archive
-python scripts\fileop.py log
-python scripts\delete_file.py 2
+python scripts\desktop.py
 ```
 
 ## Findings
@@ -209,8 +225,12 @@ Please read these before relying on any number above.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
 - **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). With held-out accuracy 0.725, many natural commands (`take`, `put`, `get rid of`) fall back to SEARCH. That is safe but annoying.
-- **Chat uses keyword search only.** The chat does not use hybrid search or transliteration, so the benchmark results above do not describe what the chat returns.
-- **Chat targets files by name only.** "Delete all PDFs" or "move my malware notes" do not work, on purpose.
+- **Chat and UI use keyword search only.** They do not use hybrid search or transliteration, so the benchmark results above do not describe what the chat and the UI return.
+- **Chat and UI target files by name only.** "Delete all PDFs" or "move my malware notes" do not work, on purpose.
+- **The web UI has no login.** The host and header checks only stop other websites; any program running on the same computer can call the local API. Do not expose the port to a network. The default database is `sandbox.db`.
+- **No automated test for the page itself.** The API is tested; the JavaScript and the layout are not. The desktop window needs Edge WebView2 and was only run on one Windows machine.
+- **Previews live in server memory.** Restarting the app drops pending previews and pick-lists.
+- **No installer.** The app starts with `python scripts\desktop.py`. Packaging into an `.exe` (large ML libraries make this heavy) has not been attempted.
 - **File operations are narrow on purpose.** One file at a time, inside one indexed root. No folder operations, no bulk operations, no cross-root moves.
 - **Recycle Bin behaviour is only partly verified.** The 100 MB limit is a guess. I have not checked what happens with network drives, removable drives or very large files, where the operating system may delete permanently instead of using the Recycle Bin. Only test on small files in a local folder. Restoring from the real Recycle Bin was not verified by hand.
 - **Delete undo is manual.** After a restore from the Recycle Bin, the index still says `deleted` until the next scan.
@@ -233,7 +253,7 @@ Requires Python 3.11+.
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e .
-pip install pytest pypdf fonttools sentence-transformers faiss-cpu numpy send2trash
+pip install pytest pypdf fonttools sentence-transformers faiss-cpu numpy send2trash fastapi uvicorn httpx pywebview
 
 # index a folder
 python scripts\scan.py PATH\TO\FOLDER
@@ -259,9 +279,11 @@ python scripts\check_langid.py
 python scripts\eval_intent.py
 python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
 
-# chat and file operations on a throwaway folder (uses sandbox.db)
+# chat, web UI and desktop window on a throwaway folder (uses sandbox.db)
 python scripts\fileop.py scan PATH\TO\SANDBOX
 python scripts\chat.py
+python scripts\serve.py        # then open http://127.0.0.1:8000
+python scripts\desktop.py      # same page in its own window
 
 pytest -v
 ```
@@ -270,7 +292,7 @@ The benchmark corpus files themselves are **not** included in this repository (s
 
 ## Privacy
 
-Everything runs locally. Files, the SQLite databases and the FAISS indexes stay on your machine and are excluded from git. The only network access is the one-time model download from Hugging Face.
+Everything runs locally. Files, the SQLite databases and the FAISS indexes stay on your machine and are excluded from git. The web server listens on `127.0.0.1` only. The only network access is the one-time model download from Hugging Face.
 
 ## Project layout
 
@@ -283,19 +305,21 @@ src/khujifs/
   policy/      path rules: allowed roots, traversal and symlink checks
   ops/         safe move/copy/delete: preview, token, execute, audit log, undo
   chat/        command handling: results or preview, separate confirm step
+  web/         FastAPI app and the HTML page
   eval/        metrics, same/cross-language labels
 scripts/       scan, index, search, find_file, build_embeddings, run_benchmark,
                sweep_weights, translit_demo, check_langid, eval_intent,
-               fileop, delete_file, chat
+               fileop, delete_file, chat, serve, desktop
 datasets/
   benchmark/   corpus manifest and queries
   intent/      intent commands (dev and held-out)
-tests/         122 tests (120 pass, 2 skipped on Windows without Developer Mode)
+tests/         136 tests (134 pass, 2 skipped on Windows without Developer Mode)
 ```
 
 ## Roadmap
 
-1. Web UI (search box, results, preview card, confirm step), then optional desktop packaging
-2. Use hybrid search and transliteration in the chat, and re-measure
+1. Record a short demo of the desktop window, and review the UI on real use
+2. Use hybrid search and transliteration in the chat and the UI, and re-measure
 3. Larger and more realistic benchmark, ideally with real user queries and verified labels
 4. Decide how to support restoring deleted files, and verify Recycle Bin behaviour on other drive types, before any bulk operations
+5. Try packaging into an `.exe`, only if the size is acceptable
