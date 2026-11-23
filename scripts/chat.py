@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from khujifs.chat.commands import confirm, handle_command, preview_for
+from khujifs.chat.searcher import build_search
 from khujifs.indexing.indexer import index_content
 from khujifs.memory.db import connect
 
@@ -14,8 +15,8 @@ def show(results) -> None:
             print(f"     {r['snippet']}")
 
 
-def turn(conn, text: str) -> None:
-    response = handle_command(conn, text)
+def turn(conn, text: str, search=None) -> None:
+    response = handle_command(conn, text, search=search)
 
     if response.kind == "choose":
         print(response.message)
@@ -45,10 +46,13 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default="sandbox.db", help="database (default: sandbox.db)")
+    parser.add_argument("--search", default="keyword", choices=["keyword", "hybrid"])
     args = parser.parse_args()
 
     conn = connect(Path(args.db).resolve())
     index_content(conn)  # incremental: only new or changed files are read
+    search, note = build_search(conn, args.search)
+    print('Content search:', note)
     print("KhujiFS chat. Empty line or 'exit' to quit. Using:", args.db)
     while True:
         try:
@@ -57,7 +61,7 @@ def main() -> None:
             break
         if not text or text.lower() in ("exit", "quit"):
             break
-        turn(conn, text)
+        turn(conn, text, search)
 
 
 if __name__ == "__main__":

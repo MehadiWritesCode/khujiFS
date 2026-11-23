@@ -43,7 +43,9 @@ def test_index_page_and_info(tmp_path):
     _, client, _, _ = make(tmp_path)
     page = client.get("/")
     assert page.status_code == 200 and "KhujiFS" in page.text
-    assert client.get("/api/info").json() == {"database": "test.db"}
+    info = client.get("/api/info").json()
+    assert info["database"] == "test.db"
+    assert "keyword" in info["search"]
 
 
 def test_post_without_custom_header_is_refused(tmp_path):
