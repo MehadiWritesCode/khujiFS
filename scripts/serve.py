@@ -1,0 +1,22 @@
+﻿import argparse
+from pathlib import Path
+
+import uvicorn
+
+from khujifs.web.app import create_app
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default="sandbox.db", help="database (default: sandbox.db)")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+
+    app = create_app(Path(args.db))
+    print(f"KhujiFS UI: http://127.0.0.1:{args.port}   database: {args.db}")
+    # bound to localhost on purpose: there is no login, so never expose it to the network
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
