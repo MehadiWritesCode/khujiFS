@@ -2,11 +2,15 @@
 
 Local-first file search for Bangla, Banglish (romanized Bangla) and English, with a small benchmark that compares keyword, dense and hybrid retrieval, language-aware Banglish transliteration, a safe file-operation layer (move, copy, Recycle Bin delete) with preview, approval, audit log and undo, a command-line chat, and a local web UI that also runs in a desktop window.
 
-> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete, a command-line chat, a local web UI with a desktop window, and the benchmark are implemented. A packaged installer (`.exe`) is **planned, not built**.
+> **Status: research prototype.** Indexing, search (keyword, filename, dense, hybrid), transliteration, language detection, an intent classifier, safe move/copy/delete, a command-line chat, a local web UI with a desktop window, and the benchmark are implemented. A packaged installer (`.exe`) and a demo recording are **planned, not done**.
 
 ## Why
 
 People remember what a file is about, not what it is called, and they often type in a mix of scripts: `শিক্ষার গুরুত্ব`, `shikkhar gurutto`, or `importance of education`. This project measures how well common retrieval methods handle that, on a local corpus, without sending files to any cloud service.
+
+## AI assistance
+
+The project idea, the choice of research questions, the evaluation design and the decisions about what to keep or cut are mine. Most of the code, the first drafts of the corpus files and queries, and the first drafts of the relevance labels were produced with an AI assistant (Claude) and then run, tested and adjusted by me. The corpus also contains a few public third-party PDFs and three of my own project READMEs (see the manifest). Every number in this README comes from a run on my machine.
 
 ## What is implemented
 
@@ -24,6 +28,8 @@ People remember what a file is about, not what it is called, and they often type
 - [x] Recycle Bin delete: preview, typed-name confirmation, single-use token, audit log
 - [x] Command-line chat: commands produce results or a preview; confirmation is a separate step
 - [x] Local web UI (FastAPI + one HTML page) and a desktop window (pywebview)
+- [x] Optional hybrid content search in the chat and the UI, with one embedding index per database and a safe fallback to keyword search
+- [ ] Demo recording (planned)
 - [ ] Packaged `.exe` / installer (planned)
 
 ## Benchmark
@@ -165,14 +171,25 @@ Moving a file updates its path in the index but keeps its `file_id`, so chunks, 
 
 | Command type | What happens |
 |---|---|
-| SEARCH | content search (keyword), list of files |
+| SEARCH | content search (keyword by default, hybrid with `--search hybrid`), list of files |
 | LOCATE | filename search, shows paths |
 | DELETE, MOVE, COPY | the target is looked up **by file name only**, never by content. One match gives a preview; several matches give a list to pick from; more than 8 matches asks for a more specific name |
 | UNKNOWN (negated, questions, two actions, no target) | nothing happens, the user is asked to rephrase |
 
-Further rules: move and copy without a destination produce no preview; delete needs the exact file name typed, move and copy need `yes`; anything else cancels.
+Further rules: move and copy without a destination produce no preview; delete needs the exact file name typed, move and copy need `yes`; anything else cancels. The search mode only affects SEARCH; the targets of delete, move and copy never come from content search, with either mode.
 
 Behaviour checked by automated tests: `handle_command` never changes any file or index status for delete, move, copy, negated, unknown-name and missing-destination commands; an ambiguous name asks which file; a full name picks only the exact file; action targets are never taken from content search; a wrong confirmation changes nothing; the right confirmation moves, copies or sends the file to a fake trash; confirming without a preview does nothing.
+
+### Hybrid search in the chat and the UI
+
+Both tools accept `--search keyword` (default) or `--search hybrid`. Hybrid uses keyword + multilingual-e5-small with RRF, and `auto-expand` transliteration when it can.
+
+- **One index per database.** The embedding index for `khujifs.db` keeps its original file name, so the benchmark index is never overwritten. Every other database gets its own file (`sandbox__intfloat_multilingual-e5-small.faiss`). Build it with `python scripts\build_embeddings.py --db sandbox.db --model intfloat/multilingual-e5-small`. Note that `--model` defaults to the MiniLM model, so it must be passed explicitly for the chat and UI.
+- **Safe fallback.** If the index file is missing, or its number of vectors differs from the number of active chunks in the database, the tools use keyword search and say why. The note is shown on start-up in the chat and in `/api/info` for the UI.
+- **Model loaded once.** The web app loads the model and the FAISS index once and gives each request its own SQLite connection.
+- **Transliteration is only enabled when it can be trained.** The language detector learns from files that are labelled in the benchmark manifest. A sandbox folder is not in the manifest, so there the note reads `no transliteration`, and hybrid runs without it.
+
+Hybrid search does not change any safety rule.
 
 ### Web UI and desktop window
 
@@ -189,11 +206,19 @@ Design choices that matter for safety:
 
 Behaviour checked by automated API tests (with a fake trash): the page loads; a POST without the custom header is refused; an unexpected host is refused; a delete preview does not expose the token; a wrong name cancels and uses up the preview; the right name sends the file to the fake trash; the move flow works; an ambiguous name offers a choice; a choice outside the offered files is refused; unknown or expired ids are refused; the pending store expires, is single-use and drops the oldest entry when full.
 
-**Checked by hand:** the page loads in a browser at `127.0.0.1:8000` (dark mode) and the desktop window opens and is usable. I did not record the result of each individual check (for example, that the delete button stays disabled until the right name is typed). The page was redesigned after that; the new look has not been reviewed beyond a first run.
+**Checked by hand:**
 
-**Also checked by hand on a sandbox folder (command-line chat and tools):** a move into `archive` succeeded and its undo restored the file (log status `undone`); a move to `..\escape` was rejected and logged; a delete with the correct name typed succeeded; a delete with `yes` typed printed `Cancelled` and the file stayed; in the chat, `copy ... to backup` created the copy after `yes`, `do not delete ...` produced no preview, and `delete zzz.txt` reported that no such file exists.
+- The page loads in a browser at `127.0.0.1:8000` (dark mode) and the desktop window opens and is usable. I did not record the result of each individual check (for example, that the delete button stays disabled until the right name is typed). The page was redesigned after that; the new look has not been reviewed beyond a first run.
+- Command-line chat on a sandbox folder: `where is survive.txt` showed the path; `copy survive.txt to backup` showed a preview and created the copy after `yes`; `delete survive.txt` showed a preview and printed `Cancelled` when `yes` was typed instead of the file name; `do not delete survive.txt` produced no preview; `delete zzz.txt` reported that no such file exists.
+- Command-line tools on a sandbox folder: a move into `archive` succeeded and its undo restored the file (log status `undone`); a move to `..\escape` was rejected and logged; a delete with the correct name typed succeeded.
+- Hybrid mode in the command-line chat on the sandbox database (2 chunks): the start-up note was correct, the model loaded once on the first search, and `find survive` returned both sandbox files. With so little data this shows that the pipeline runs, not that hybrid ranks well.
+- The benchmark numbers for `khujifs.db` were reproduced after the index-naming change (dense e5: SAME MRR 0.894, CROSS MRR 0.405).
 
-**Not verified by hand:** that deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests use a fake trash function.
+**Not verified by hand:**
+
+- That deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests use a fake trash function.
+- Hybrid mode in the web UI and the desktop window (`--search hybrid`); only the command-line chat was run.
+- `where is survive.txt` in hybrid mode.
 
 Use a throwaway folder only. These tools use a separate `sandbox.db` by default:
 
@@ -219,13 +244,16 @@ Please read these before relying on any number above.
 
 - **Small and synthetic.** 60 queries, 46 files. Most files and all queries were written or generated by me or an AI assistant, so wording and style are more uniform than real user data. Real Banglish spelling is messier.
 - **Relevance labels are unverified.** Labels were drafted from file topics, not from reading every file in full. Some labels may be wrong.
+- **Third-party documents in the corpus.** `doc01` to `doc08` are public documents written by others; they are not part of this repository.
 - **Small subgroups.** `n` is only 12 to 15 per query type, and English same-language has n = 3 and should not be interpreted. Differences below about 0.05 should not be treated as real.
 - **The language detector is optimistic.** It learned from corpus text, and the corpus and queries are both synthetic and cover the same topics. 95% accuracy (57/60) is likely higher than on real, short, messy queries. Mixed-language queries are inherently ambiguous.
 - **The mapper and detector were not tuned on these queries.** I saw their output on the benchmark queries but deliberately did not change their rules afterwards, because that would inflate the results. All transliteration numbers are untuned baselines. If the rules are changed later, the new numbers must be reported as tuned.
 - **"Best" is relative to this benchmark.** Several settings (translit mode, fusion weights) were compared on the same 60 queries that are used for reporting, so a setting that wins here is not shown to win in general.
 - **English cross-language is inflated.** Banglish files contain English words (`books`, `online class`), so some English queries match on words, not meaning.
 - **Intent classifier.** The verb list is small, misspellings are not handled, and the held-out set was written by me (not fully blind). With held-out accuracy 0.725, many natural commands (`take`, `put`, `get rid of`) fall back to SEARCH. That is safe but annoying.
-- **Chat and UI use keyword search only.** They do not use hybrid search or transliteration, so the benchmark results above do not describe what the chat and the UI return.
+- **Chat and UI default to keyword search.** Hybrid is optional (`--search hybrid`). The benchmark describes the chat or UI only when hybrid is on, the database is `khujifs.db`, and transliteration is enabled. On other databases the detector has no training data, so transliteration is off and the benchmark numbers do not apply.
+- **Hybrid on tiny collections is noisy.** In the sandbox (2 chunks) a search for `survive` also returned the other file, because dense retrieval ranks any short text as somewhat similar. Content search also does not look at file names; use filename search for that.
+- **The freshness check for the embedding index is weak.** It compares only the number of vectors with the number of active chunks. An edited file that keeps the same number of chunks would not be noticed, and results could point at stale text. After changing files, run `build_embeddings.py` again. If the count changes, the tools fall back to keyword search and say so.
 - **Chat and UI target files by name only.** "Delete all PDFs" or "move my malware notes" do not work, on purpose.
 - **The web UI has no login.** The host and header checks only stop other websites; any program running on the same computer can call the local API. Do not expose the port to a network. The default database is `sandbox.db`.
 - **No automated test for the page itself.** The API is tested; the JavaScript and the layout are not. The desktop window needs Edge WebView2 and was only run on one Windows machine.
@@ -243,7 +271,7 @@ Please read these before relying on any number above.
 - **Truncation.** Chunks are about 800 characters. The MiniLM model reads roughly 128 tokens, so the end of long chunks may be ignored.
 - **Excluded files.** One PDF using a legacy Bijoy font (garbled text) and two scanned PDFs (no extractable text) were removed. OCR is not implemented.
 - **No tuning of RRF constant or pool size.** Defaults were used (k = 60, pool = 30).
-- **Single machine, CPU only.** Embedding 947 chunks took about 203 s (MiniLM) and 315 s (e5).
+- **Single machine, CPU only.** Embedding 947 chunks took about 150 to 315 s depending on the model and the run.
 
 ## Run it
 
@@ -260,6 +288,7 @@ python scripts\scan.py PATH\TO\FOLDER
 python scripts\index.py
 
 # build embeddings (first run downloads the model)
+# default database: khujifs.db; use --db for another one
 python scripts\build_embeddings.py --model intfloat/multilingual-e5-small
 
 # search
@@ -285,6 +314,12 @@ python scripts\chat.py
 python scripts\serve.py        # then open http://127.0.0.1:8000
 python scripts\desktop.py      # same page in its own window
 
+# optional hybrid content search for the sandbox (the index is built per database;
+# pass --model explicitly, the default is a different model)
+python scripts\build_embeddings.py --db sandbox.db --model intfloat/multilingual-e5-small
+python scripts\chat.py --search hybrid
+python scripts\desktop.py --search hybrid
+
 pytest -v
 ```
 
@@ -304,7 +339,7 @@ src/khujifs/
   nlp/         Banglish transliteration, language detector, intent classifier
   policy/      path rules: allowed roots, traversal and symlink checks
   ops/         safe move/copy/delete: preview, token, execute, audit log, undo
-  chat/        command handling: results or preview, separate confirm step
+  chat/        command handling and the search engine selector (keyword or hybrid)
   web/         FastAPI app and the HTML page
   eval/        metrics, same/cross-language labels
 scripts/       scan, index, search, find_file, build_embeddings, run_benchmark,
@@ -313,13 +348,14 @@ scripts/       scan, index, search, find_file, build_embeddings, run_benchmark,
 datasets/
   benchmark/   corpus manifest and queries
   intent/      intent commands (dev and held-out)
-tests/         136 tests (134 pass, 2 skipped on Windows without Developer Mode)
+tests/         143 tests (141 pass, 2 skipped on Windows without Developer Mode)
 ```
 
 ## Roadmap
 
 1. Record a short demo of the desktop window, and review the UI on real use
-2. Use hybrid search and transliteration in the chat and the UI, and re-measure
-3. Larger and more realistic benchmark, ideally with real user queries and verified labels
-4. Decide how to support restoring deleted files, and verify Recycle Bin behaviour on other drive types, before any bulk operations
-5. Try packaging into an `.exe`, only if the size is acceptable
+2. Check hybrid mode in the web UI and the desktop window by hand
+3. Compare keyword and hybrid on a larger, more realistic collection of my own files
+4. Larger and more realistic benchmark, ideally with real user queries and verified labels
+5. Decide how to support restoring deleted files, and verify Recycle Bin behaviour on other drive types, before any bulk operations
+6. Try packaging into an `.exe`, only if the size is acceptable
