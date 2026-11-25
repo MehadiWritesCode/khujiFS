@@ -213,11 +213,12 @@ Behaviour checked by automated API tests (with a fake trash): the page loads; a 
 - Command-line tools on a sandbox folder: a move into `archive` succeeded and its undo restored the file (log status `undone`); a move to `..\escape` was rejected and logged; a delete with the correct name typed succeeded.
 - Hybrid mode in the command-line chat on the sandbox database (2 chunks): the start-up note was correct, the model loaded once on the first search, and `find survive` returned both sandbox files. With so little data this shows that the pipeline runs, not that hybrid ranks well.
 - The benchmark numbers for `khujifs.db` were reproduced after the index-naming change (dense e5: SAME MRR 0.894, CROSS MRR 0.405).
+- Web server in hybrid mode (`serve.py --search hybrid`): `/api/info` reported `hybrid search (keyword + e5, no transliteration: ...)`. The desktop window opened with the new design and `find survive` returned both sandbox files. The desktop window shares the same app code, but I did not confirm which search mode that particular window run used.
 
 **Not verified by hand:**
 
 - That deleted files are really visible in the Windows Recycle Bin and can be restored from it. The automated tests use a fake trash function.
-- Hybrid mode in the web UI and the desktop window (`--search hybrid`); only the command-line chat was run.
+- Hybrid search results in the browser page itself, and `where is survive.txt` in hybrid mode; only the `/api/info` status and the command-line chat were checked.
 - `where is survive.txt` in hybrid mode.
 
 Use a throwaway folder only. These tools use a separate `sandbox.db` by default:
