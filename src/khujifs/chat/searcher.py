@@ -1,40 +1,90 @@
-﻿from pathlib import Path
+﻿import csv
+from pathlib import Path
 
 from khujifs.nlp.langid import build_detector, make_auto_transform
 from khujifs.retrieval.dense import index_path_for, load_index
-from khujifs.retrieval.embedder import DEFAULT_MODEL
 from khujifs.retrieval.hybrid import search_hybrid
 from khujifs.retrieval.keyword import search_keyword
 
 HYBRID_MODEL = "intfloat/multilingual-e5-small"
+MANIFEST_PATH = Path("datasets/benchmark/corpus_manifest.csv")
 
 
-def _keyword(conn):
-    return lambda query: search_keyword(conn, query, limit=10)
-
-
-def build_search(conn, mode: str = "keyword", file_language=None, index_dir: str = "indexes"):
-    """Return (search_function, note). Falls back to keyword search when the
-    embedding index is missing, so the chat and UI never break."""
-    if mode != "hybrid":
-        return _keyword(conn), "keyword search"
-
-    path = index_path_for(HYBRID_MODEL, index_dir)
+def load_file_language(path=MANIFEST_PATH) -> dict[str, str]:
+    """File name -> language from the benchmark manifest (empty if it is missing)."""
+    path = Path(path)
     if not path.exists():
-        return _keyword(conn), (f"hybrid search needs {path}; using keyword search. "
-                                f"Run build_embeddings.py for this database first")
+        return {}
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return {row["file"]: row["language"] for row in csv.DictReader(f)}
 
-    from khujifs.retrieval.embedder import Embedder
 
-    embedder = Embedder(HYBRID_MODEL)  # the model loads on the first query
-    index = load_index(path)
-    # without labelled files the detector has nothing to learn from, so skip transliteration
-    transform = None
-    if file_language:
-        transform = make_auto_transform(build_detector(conn, file_language), "expand")
+def _active_chunk_count(conn) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM chunks c JOIN files f ON f.file_id = c.file_id "
+        "WHERE f.status = 'active'"
+    ).fetchone()[0]
 
-    def search(query: str):
-        q = transform(query) if transform else query
-        return search_hybrid(conn, index, embedder, q, limit=10)
 
-    return search, "hybrid search (keyword + e5, auto-expand transliteration)"
+class SearchEngine:
+    """Loads the embedding model and FAISS index once. Each request then calls
+    for_connection() with its own sqlite connection (connections must not be shared
+    between threads, the model and index can be). Falls back to keyword search
+    whenever hybrid search cannot be trusted."""
+
+    def __init__(self, conn, mode: str = "keyword", file_language=None,
+                 db_name: str | None = None, index_dir: str = "indexes"):
+        self.mode = "keyword"
+        self.note = "keyword search"
+        self._embedder = None
+        self._index = None
+        self._transform = None
+        if mode != "hybrid":
+            return
+
+        path = index_path_for(HYBRID_MODEL, index_dir, db_name)
+        if not path.exists():
+            self.note = (f"hybrid search needs {path}; using keyword search. "
+                         "Build it with: python scripts\\build_embeddings.py --db <this database>")
+            return
+
+        index = load_index(path)
+        if index.ntotal != _active_chunk_count(conn):
+            self.note = (f"{path.name} does not match this database (out of date); "
+                         "using keyword search. Rebuild it with build_embeddings.py")
+            return
+
+        from khujifs.retrieval.embedder import Embedder
+
+        self._embedder = Embedder(HYBRID_MODEL)  # the model itself loads on the first query
+        self._index = index
+        self.mode = "hybrid"
+
+        detector = build_detector(conn, file_language) if file_language else None
+        trained = detector is not None and all(
+            detector.totals.get(label, 0) > 0 for label in ("english", "banglish")
+        )
+        if trained:
+            self._transform = make_auto_transform(detector, "expand")
+            self.note = "hybrid search (keyword + e5, auto-expand transliteration)"
+        else:
+            self.note = ("hybrid search (keyword + e5, no transliteration: "
+                         "no labelled English/Banglish files to train the detector)")
+
+    def for_connection(self, conn):
+        """Return search(query) -> results, bound to this connection."""
+        if self.mode != "hybrid":
+            return lambda query: search_keyword(conn, query, limit=10)
+
+        def search(query: str):
+            q = self._transform(query) if self._transform else query
+            return search_hybrid(conn, self._index, self._embedder, q, limit=10)
+
+        return search
+
+
+def build_search(conn, mode: str = "keyword", file_language=None,
+                 index_dir: str = "indexes", db_name: str | None = None):
+    """Return (search_function, note). Convenience wrapper for single-threaded use."""
+    engine = SearchEngine(conn, mode, file_language, db_name, index_dir)
+    return engine.for_connection(conn), engine.note

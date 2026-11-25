@@ -9,9 +9,10 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from khujifs.chat.commands import Response, confirm, handle_command, preview_for
-from khujifs.chat.searcher import build_search
+from khujifs.chat.searcher import SearchEngine
 from khujifs.indexing.indexer import index_content
 from khujifs.memory.db import connect
+from khujifs.retrieval.dense import index_db_tag
 
 PENDING_TTL_SECONDS = 300
 MAX_PENDING = 50
@@ -90,7 +91,7 @@ def _view(response: Response, pending: PendingStore) -> dict:
 
 
 def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
-               search_mode="keyword", file_language=None) -> FastAPI:
+               search_mode="keyword", file_language=None, index_dir="indexes") -> FastAPI:
     db_path = Path(db_path).resolve()
     allowed = {h.lower() for h in (allowed_hosts or {"127.0.0.1", "localhost"})}
     pending = PendingStore()
@@ -107,8 +108,9 @@ def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
 
     with open_db() as conn:
         index_content(conn)  # incremental: reads only new or changed files
-        _, search_note = build_search(conn, search_mode, file_language)
-    searchers = {}  # one searcher per thread: sqlite connections must not cross threads
+        # the model and FAISS index are loaded once here, not per request
+        engine = SearchEngine(conn, search_mode, file_language,
+                              index_db_tag(db_path), index_dir)
 
     def check_host(request: Request) -> None:
         host = request.headers.get("host", "").split(":")[0].lower()
@@ -128,13 +130,12 @@ def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
 
     @app.get("/api/info", dependencies=[Depends(check_host)])
     def info():
-        return {"database": db_path.name, "search": search_note}
+        return {"database": db_path.name, "search": engine.note}
 
     @app.post("/api/command", dependencies=[Depends(check_post)])
     def command(body: CommandIn):
         with lock, open_db() as conn:
-            fn = searchers.get(id(conn))
-            search, _ = build_search(conn, search_mode, file_language)
+            search = engine.for_connection(conn)
             return _view(handle_command(conn, body.text, search=search), pending)
 
     @app.post("/api/choose", dependencies=[Depends(check_post)])

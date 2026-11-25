@@ -5,9 +5,19 @@ import faiss
 import numpy as np
 
 
-def index_path_for(model_name: str, base: str = "indexes") -> Path:
-    """One FAISS file per embedding model, so models can be compared side by side."""
+def index_db_tag(db_path) -> str | None:
+    """Name tag that keeps indexes of different databases apart.
+    khujifs.db (the benchmark database) keeps the legacy index name."""
+    name = Path(db_path).name
+    return None if name == "khujifs.db" else Path(db_path).stem
+
+
+def index_path_for(model_name: str, base: str = "indexes", db_name: str | None = None) -> Path:
+    """One FAISS file per embedding model and database."""
     safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", model_name)
+    if db_name:
+        safe_db = re.sub(r"[^A-Za-z0-9_.-]+", "_", db_name)
+        return Path(base) / f"{safe_db}__{safe}.faiss"
     return Path(base) / f"{safe}.faiss"
 
 

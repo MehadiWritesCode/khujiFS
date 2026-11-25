@@ -7,6 +7,7 @@ from pathlib import Path
 
 import uvicorn
 
+from khujifs.chat.searcher import load_file_language
 from khujifs.web.app import create_app
 
 
@@ -31,6 +32,7 @@ def wait_until_up(port: int, timeout: float = 15.0) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default="sandbox.db", help="database (default: sandbox.db)")
+    parser.add_argument("--search", default="keyword", choices=["keyword", "hybrid"])
     args = parser.parse_args()
 
     try:
@@ -39,7 +41,7 @@ def main() -> None:
         sys.exit("pywebview is not installed. Run: pip install pywebview")
 
     port = free_port()
-    app = create_app(Path(args.db))
+    app = create_app(Path(args.db), search_mode=args.search, file_language=load_file_language())
     # bound to localhost on purpose: there is no login, so never expose it to the network
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
