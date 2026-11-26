@@ -405,3 +405,12 @@ Type yes to proceed:
 (.venv) PS D:\Workspace\khujifs> pytest -q
 ......................................................ss....................................................................................        [100%]
 138 passed, 2 skipped in 7.71s
+
+
+python scripts\desktop.py (default)
+python scripts\desktop.py --search hybrid
+
+python scripts\serve.py(browser)
+python scripts\chat.py
+
+python scripts\fileop.py scan D:\folder

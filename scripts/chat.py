@@ -4,7 +4,7 @@ from pathlib import Path
 
 from khujifs.chat.commands import confirm, handle_command, preview_for
 from khujifs.chat.searcher import build_search, load_file_language
-from khujifs.indexing.indexer import index_content
+from khujifs.indexing.refresh import refresh
 from khujifs.memory.db import connect
 from khujifs.retrieval.dense import index_db_tag
 
@@ -52,7 +52,7 @@ def main() -> None:
 
     db = Path(args.db).resolve()
     conn = connect(db)
-    index_content(conn)  # incremental: only new or changed files are read
+    print('Rescanning known folders:', refresh(conn, db))
     search, note = build_search(conn, args.search, load_file_language(),
                                 db_name=index_db_tag(db))
     print("Content search:", note)

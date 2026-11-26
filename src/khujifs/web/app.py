@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from khujifs.chat.commands import Response, confirm, handle_command, preview_for
 from khujifs.chat.searcher import SearchEngine
-from khujifs.indexing.indexer import index_content
+from khujifs.indexing.refresh import refresh
 from khujifs.memory.db import connect
 from khujifs.retrieval.dense import index_db_tag
 
@@ -107,7 +107,7 @@ def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
             conn.close()
 
     with open_db() as conn:
-        index_content(conn)  # incremental: reads only new or changed files
+        refresh(conn, db_path)  # rescan known folders, then read new or changed files
         # the model and FAISS index are loaded once here, not per request
         engine = SearchEngine(conn, search_mode, file_language,
                               index_db_tag(db_path), index_dir)
