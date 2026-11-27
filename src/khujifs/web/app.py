@@ -91,7 +91,8 @@ def _view(response: Response, pending: PendingStore) -> dict:
 
 
 def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
-               search_mode="keyword", file_language=None, index_dir="indexes") -> FastAPI:
+               search_mode="keyword", file_language=None, index_dir="indexes",
+               auto_build=False) -> FastAPI:
     db_path = Path(db_path).resolve()
     allowed = {h.lower() for h in (allowed_hosts or {"127.0.0.1", "localhost"})}
     pending = PendingStore()
@@ -110,7 +111,7 @@ def create_app(db_path="sandbox.db", trash=None, allowed_hosts=None,
         refresh(conn, db_path)  # rescan known folders, then read new or changed files
         # the model and FAISS index are loaded once here, not per request
         engine = SearchEngine(conn, search_mode, file_language,
-                              index_db_tag(db_path), index_dir)
+                              index_db_tag(db_path), index_dir, auto_build)
 
     def check_host(request: Request) -> None:
         host = request.headers.get("host", "").split(":")[0].lower()

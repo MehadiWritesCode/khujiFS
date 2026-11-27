@@ -33,6 +33,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default="sandbox.db", help="database (default: sandbox.db)")
     parser.add_argument("--search", default="keyword", choices=["keyword", "hybrid"])
+    parser.add_argument("--auto-build", action="store_true",
+                        help="rebuild an out-of-date embedding index at start-up (slow)")
     args = parser.parse_args()
 
     try:
@@ -41,7 +43,8 @@ def main() -> None:
         sys.exit("pywebview is not installed. Run: pip install pywebview")
 
     port = free_port()
-    app = create_app(Path(args.db), search_mode=args.search, file_language=load_file_language())
+    app = create_app(Path(args.db), search_mode=args.search, file_language=load_file_language(),
+                      auto_build=args.auto_build)
     # bound to localhost on purpose: there is no login, so never expose it to the network
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)

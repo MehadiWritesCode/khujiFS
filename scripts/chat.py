@@ -48,13 +48,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default="sandbox.db", help="database (default: sandbox.db)")
     parser.add_argument("--search", default="keyword", choices=["keyword", "hybrid"])
+    parser.add_argument("--auto-build", action="store_true",
+                        help="rebuild an out-of-date embedding index at start-up (slow)")
     args = parser.parse_args()
 
     db = Path(args.db).resolve()
     conn = connect(db)
     print('Rescanning known folders:', refresh(conn, db))
     search, note = build_search(conn, args.search, load_file_language(),
-                                db_name=index_db_tag(db))
+                                db_name=index_db_tag(db), auto_build=args.auto_build)
     print("Content search:", note)
     print("KhujiFS chat. Empty line or 'exit' to quit. Using:", args.db)
     while True:
