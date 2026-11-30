@@ -7,6 +7,16 @@ move, copy or delete them only after a preview and explicit confirmation.
 > **Status: research prototype.** Everything runs on your machine; nothing is uploaded.
 > The only network access is the one-time download of the embedding model.
 
+## 📄 License
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
+Copyright © 2026 **Md. Mehadi Hasan**.
+
+khujiFS is licensed under the [GNU Affero General Public License v3.0](./LICENSE) (AGPL-3.0-only), with additional attribution and naming terms under Section 7 of the AGPL-3.0. See the [NOTICE.md](./NOTICE.md) file for details.
+
+## Created by **Md. Mehadi Hasan**.
+
 ## Features
 
 - Folder scanner with SQLite metadata (incremental re-scans, missing files marked, never erased)
@@ -48,16 +58,16 @@ Details and caveats: [z_docs/benchmark/results.md](z_docs/benchmark/results.md) 
 
 All documentation is in [z_docs/](z_docs/README.md):
 
-| Topic | Files |
-|---|---|
-| Overview | [architecture](z_docs/overview/architecture.md), [data model](z_docs/overview/data-model.md) |
-| Indexing | [indexing](z_docs/indexing/indexing.md) |
-| Search | [keyword and filename](z_docs/search/keyword-and-filename.md), [dense](z_docs/search/dense.md), [hybrid](z_docs/search/hybrid.md) |
-| NLP | [transliteration](z_docs/nlp/transliteration.md), [language detection](z_docs/nlp/language-detection.md), [intent](z_docs/nlp/intent.md) |
-| Operations | [safe operations](z_docs/operations/safe-operations.md), [chat and UI](z_docs/operations/chat-and-ui.md) |
-| Benchmark | [dataset](z_docs/benchmark/dataset.md), [results](z_docs/benchmark/results.md), [transliteration results](z_docs/benchmark/transliteration-results.md), [intent results](z_docs/benchmark/intent-results.md) |
-| Evaluation | [methodology](z_docs/evaluation/methodology.md), [errors](z_docs/evaluation/errors.md), [limitations](z_docs/evaluation/limitations.md) |
-| Guides | [setup](z_docs/guides/setup.md), [usage](z_docs/guides/usage.md), [testing](z_docs/guides/testing.md) |
+| Topic      | Files                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overview   | [architecture](z_docs/overview/architecture.md), [data model](z_docs/overview/data-model.md)                                                                                                                 |
+| Indexing   | [indexing](z_docs/indexing/indexing.md)                                                                                                                                                                      |
+| Search     | [keyword and filename](z_docs/search/keyword-and-filename.md), [dense](z_docs/search/dense.md), [hybrid](z_docs/search/hybrid.md)                                                                            |
+| NLP        | [transliteration](z_docs/nlp/transliteration.md), [language detection](z_docs/nlp/language-detection.md), [intent](z_docs/nlp/intent.md)                                                                     |
+| Operations | [safe operations](z_docs/operations/safe-operations.md), [chat and UI](z_docs/operations/chat-and-ui.md)                                                                                                     |
+| Benchmark  | [dataset](z_docs/benchmark/dataset.md), [results](z_docs/benchmark/results.md), [transliteration results](z_docs/benchmark/transliteration-results.md), [intent results](z_docs/benchmark/intent-results.md) |
+| Evaluation | [methodology](z_docs/evaluation/methodology.md), [errors](z_docs/evaluation/errors.md), [limitations](z_docs/evaluation/limitations.md)                                                                      |
+| Guides     | [setup](z_docs/guides/setup.md), [usage](z_docs/guides/usage.md), [testing](z_docs/guides/testing.md)                                                                                                        |
 
 ## Privacy
 
