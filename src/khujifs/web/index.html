@@ -156,9 +156,10 @@ function previewCard(data) {
   card.appendChild(el('div', plan.op, 'badge'));
   const body = el('div', undefined, 'body');
   body.appendChild(el('div', plan.op + ' - preview only', 'name'));
-  body.appendChild(el('div', 'File: ' + plan.source, 'path'));
+  body.appendChild(el('div', (plan.op === 'CREATE' ? 'In: ' : 'File: ') + plan.source, 'path'));
   body.appendChild(el('div', 'To: ' + plan.target, 'path'));
-  body.appendChild(el('div', 'Size: ' + plan.size + ' bytes', 'path'));
+  if (plan.items && plan.items.length) { plan.items.forEach(i => body.appendChild(el('div', '+ ' + i, 'path'))); }
+  else { body.appendChild(el('div', 'Size: ' + plan.size + ' bytes', 'path')); }
   if (isDelete) body.appendChild(el('div', 'The file goes to the Recycle Bin. Type its name to enable the button.', 'warn'));
 
   const row = el('div', undefined, 'row');

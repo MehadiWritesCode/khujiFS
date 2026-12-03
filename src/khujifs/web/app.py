@@ -86,6 +86,7 @@ def _view(response: Response, pending: PendingStore) -> dict:
             "target": "Recycle Bin" if is_delete else plan.target,
             "size": plan.size,
             "type_name": Path(plan.source).name if is_delete else "",
+            "items": list(plan.items),
         }
     return out
 

@@ -1,7 +1,10 @@
 ﻿from dataclasses import dataclass, field
 from pathlib import Path
 
-from khujifs.nlp.intent import COPY, DELETE, LOCATE, MOVE, SEARCH, UNKNOWN, Command, classify
+from khujifs.nlp.intent import (
+    COPY, CREATE, DELETE, LOCATE, MOVE, SEARCH, UNKNOWN, Command, classify,
+)
+from khujifs.ops.create import execute_create, preview_create
 from khujifs.ops.delete import execute_delete, preview_delete
 from khujifs.ops.fileops import Plan, Result, execute, preview_copy, preview_move
 from khujifs.retrieval.filename import search_filename
@@ -22,6 +25,11 @@ class Response:
 
 
 def _describe(plan: Plan) -> str:
+    if plan.op == "CREATE":
+        lines = [f"CREATE in: {plan.source}"]
+        lines += [f"   + {item}" for item in plan.items]
+        lines.append("   Nothing has been created yet. This is only a preview.")
+        return "\n".join(lines)
     lines = [f"{plan.op}: {plan.source}"]
     if plan.op != "DELETE":
         lines.append(f"   -> {plan.target}")
@@ -43,7 +51,8 @@ def handle_command(conn, text: str, search=None) -> Response:
         return Response(
             "message",
             f"I could not tell what to do ({reason}). Nothing was changed. "
-            "Please rephrase, for example: 'delete doc34.txt' or 'move doc34.txt to archive'.",
+            "Please rephrase, for example: 'delete doc34.txt', 'move doc34.txt to archive' "
+            "or 'create folder mylab'.",
             UNKNOWN, command=command,
         )
 
@@ -62,12 +71,35 @@ def handle_command(conn, text: str, search=None) -> Response:
         return Response("results", f"{len(results)} file(s) found.", LOCATE,
                         results=results, command=command)
 
-    # DELETE, MOVE, COPY: the target must be found by file name, never by content
+    if command.intent == CREATE:
+        plan = preview_create(conn, command.items, command.destination)
+        if not plan.ok:
+            return Response("message",
+                            "Cannot create: " + "; ".join(plan.problems) + ". Nothing was changed.",
+                            CREATE, command=command)
+        return Response("preview", _describe(plan), CREATE, plan=plan, command=command)
+
+    # DELETE, MOVE, COPY
     if command.intent in (MOVE, COPY) and not command.destination:
         return Response("message",
                         "Where should it go? Example: 'move doc34.txt to archive'. "
                         "Nothing was changed.", command.intent, command=command)
 
+    if command.by_content:
+        # the user described the files by topic: offer guesses, never pick one for them
+        results = search(command.target)[:MAX_CANDIDATES]
+        if not results:
+            return Response("message",
+                            f"No file matches the topic '{command.target}'. Nothing was changed.",
+                            command.intent, command=command)
+        return Response(
+            "choose",
+            f"{len(results)} file(s) may match '{command.target}' by content. These are best "
+            "guesses, not exact matches. Pick the right file; you will still see a preview "
+            "and a confirmation.",
+            command.intent, results=results, command=command)
+
+    # the target is a file name, never content
     matches = search_filename(conn, command.target, limit=MAX_CANDIDATES + 1)
     if not matches:
         return Response("message",
@@ -105,7 +137,7 @@ def preview_for(conn, command: Command, file_id: int) -> Response:
 
 
 def confirm(conn, response: Response, typed: str, trash=None, now=None) -> Result:
-    """Second, separate step. Delete needs the exact file name, move/copy need 'yes'."""
+    """Second, separate step. Delete needs the exact file name; the rest need 'yes'."""
     plan = response.plan
     if response.kind != "preview" or plan is None or not plan.ok or not plan.token:
         return Result(False, "there is nothing to confirm")
@@ -118,4 +150,6 @@ def confirm(conn, response: Response, typed: str, trash=None, now=None) -> Resul
 
     if typed.strip().lower() != "yes":
         return Result(False, "Cancelled. Nothing was changed.")
+    if plan.op == "CREATE":
+        return execute_create(conn, plan.token, now=now)
     return execute(conn, plan.token, now=now)

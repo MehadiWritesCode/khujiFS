@@ -4,7 +4,8 @@ from pathlib import Path
 
 from khujifs.indexing.scanner import scan_root
 from khujifs.memory.db import connect
-from khujifs.ops.fileops import execute, preview_copy, preview_move, recent_operations, undo
+from khujifs.ops.create import undo_any
+from khujifs.ops.fileops import execute, preview_copy, preview_move, recent_operations
 
 
 def show_plan(plan) -> None:
@@ -53,7 +54,7 @@ def main() -> None:
             return
         print(execute(conn, plan.token).message)
     elif args.cmd == "undo":
-        print(undo(conn, args.operation_id).message)
+        print(undo_any(conn, args.operation_id).message)
 
 
 if __name__ == "__main__":

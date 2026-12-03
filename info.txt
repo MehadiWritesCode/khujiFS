@@ -596,3 +596,75 @@ KhujiFS chat. Empty line or 'exit' to quit. Using: sandbox.db
            ^^^^^^^^^^^^^
 KeyboardInterrupt
 (.venv) PS D:\Workspace\khujifs>
+
+
+(.venv) PS D:\Workspace\khujifs> pytest -q
+>> python scripts\eval_intent.py
+>> python scripts\eval_intent.py --file datasets\intent\commands_heldout.csv
+.................................F...............................................................ss.................................. [ 57%]
+.................................................................................................                                     [100%]
+================================================================= FAILURES =================================================================
+__________________________________________ test_bad_create_commands_change_nothing[create inbox] ___________________________________________
+
+tmp_path = WindowsPath('C:/Users/mehed/AppData/Local/Temp/pytest-of-mehed/pytest-29/test_bad_create_commands_chang0'), text = 'create inbox'
+
+    @pytest.mark.parametrize("text", [
+        "create inbox", "create ../evil.txt", "create evil.exe", "create a.txt in nowhere",
+        "create folder con",
+    ])
+    def test_bad_create_commands_change_nothing(tmp_path, text):
+        root, conn = build(tmp_path)
+        before = snapshot(root)
+        resp = handle_command(conn, text)
+>       assert resp.kind == "message" and resp.plan is None
+E       AssertionError: assert ('preview' == 'message'
+E
+E         - message
+E         + preview)
+
+tests\test_chat_actions.py:104: AssertionError
+========================================================= short test summary info ==========================================================
+FAILED tests/test_chat_actions.py::test_bad_create_commands_change_nothing[create inbox] - AssertionError: assert ('preview' == 'message'
+1 failed, 227 passed, 2 skipped in 14.26s
+
+accuracy: 96/96 = 1.000
+  bangla    27/27 = 1.000
+  banglish  27/27 = 1.000
+  english   42/42 = 1.000
+
+intent     n  precision   recall
+SEARCH    23      1.000    1.000
+LOCATE    14      1.000    1.000
+DELETE    21      1.000    1.000
+MOVE      14      1.000    1.000
+COPY      10      1.000    1.000
+UNKNOWN   14      1.000    1.000
+
+DELETE false positives: 0  (this number must stay 0)
+MISS [english] 'get rid of doc34.txt': expected DELETE, got SEARCH
+MISS [english] 'take doc34 to the Backup folder': expected MOVE, got SEARCH
+MISS [english] 'put doc12.md into Projects': expected MOVE, got SEARCH
+MISS [english] 'duplicate doc34 to Backup': expected COPY, got SEARCH
+MISS [english] 'find doc34 and delete it': expected UNKNOWN, got SEARCH
+MISS [english] 'whare is doc34': expected LOCATE, got SEARCH
+MISS [english] 'delet doc34': expected DELETE, got SEARCH
+MISS [english] 'mov doc34 to Research': expected MOVE, got SEARCH
+MISS [bangla] 'doc34 ফেলে দাও': expected DELETE, got SEARCH
+MISS [banglish] 'doc34 ta uriye dao': expected DELETE, got SEARCH
+MISS [banglish] 'doc34 Research folder e rakho': expected MOVE, got SEARCH
+
+accuracy: 29/40 = 0.725
+  bangla    7/8 = 0.875
+  banglish  10/12 = 0.833
+  english   12/20 = 0.600
+
+intent     n  precision   recall
+SEARCH     8      0.421    1.000
+LOCATE     4      1.000    0.750
+DELETE    13      1.000    0.692
+MOVE       5      1.000    0.200
+COPY       4      1.000    0.750
+UNKNOWN    6      1.000    0.833
+
+DELETE false positives: 0  (this number must stay 0)
+(.venv) PS D:\Workspace\khujifs>

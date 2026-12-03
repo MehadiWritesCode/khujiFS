@@ -47,6 +47,7 @@ class Plan:
     size: int = 0
     expires_at: float = 0.0
     problems: list[str] = field(default_factory=list)
+    items: list[str] = field(default_factory=list)  # CREATE: what will be made
 
 
 @dataclass
@@ -215,6 +216,8 @@ def undo(conn, operation_id: int, now=None) -> Result:
     if row["status"] != "done":
         return Result(False, f"only completed operations can be undone (status: {row['status']})",
                       operation_id)
+    if row["op_type"] == "CREATE":
+        return Result(False, "this is a create operation; use undo_create", operation_id)
     if row["op_type"] == "DELETE":
         return Result(False, "deleted files are in the Recycle Bin; restore them from there",
                       operation_id)
