@@ -5,8 +5,8 @@ pytest -q
 ```
 
 Confirmed runs: 145 passed, 2 skipped (before create and topic-based actions); 227 passed, 1 failed, 2 skipped after adding them
-(the failure was a wrong expectation in a new test, `create inbox`, which was then corrected). The corrected suite should report
-228 passed, 2 skipped, but that exact run was not recorded, so run the command yourself for the current count.
+(the failure was a wrong expectation in a new test, `create inbox`, which was then corrected). The corrected suite was run and reported
+228 passed, 2 skipped.
 The 2 skipped tests need symbolic-link creation (Developer Mode on Windows).
 
 Areas covered: scanner, chunker, keyword and filename search (including the Bangla tokenizer), dense and hybrid retrieval

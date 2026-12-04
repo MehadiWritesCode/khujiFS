@@ -11,7 +11,7 @@ Read these before relying on any number.
 - **Optimistic components.** The language detector (95%) learned from the same kind of synthetic text it is tested on; the intent held-out set was written by the author.
 - **Third-party documents.** `doc01` to `doc08` are public documents written by others and are not in the repository.
 - **English cross-language is inflated** by English words inside Banglish files.
-- **New features are not in the benchmark.** The create command and topic-based targets are covered by unit tests and a partial hand check only; no accuracy is claimed for them.
+- **New features are not in the benchmark.** The create command and topic-based targets are covered by unit tests and a hand check on a sandbox folder (not recorded in full); no accuracy is claimed for them.
 
 ## Retrieval and NLP
 

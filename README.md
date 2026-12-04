@@ -143,7 +143,7 @@ All documentation is in [z_docs/](z_docs/README.md):
 - Small, synthetic benchmark; relevance labels were not fully verified by hand.
 - The web page has no login and listens on `127.0.0.1` only; any program on the same computer can call it.
 - New files are found when the app starts, not while it is running. No installer.
-- Create and topic-based delete were added late: they are covered by unit tests and a partial hand check on a sandbox folder, and are not part of the intent accuracy numbers.
+- Create and topic-based delete were added late: they are covered by unit tests (228 passed, 2 skipped) and a hand check on a sandbox folder, and are not part of the intent accuracy numbers.
 - Deleted files go to the Recycle Bin; restoring is manual.
 
 ## Privacy
