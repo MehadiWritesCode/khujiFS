@@ -50,6 +50,8 @@ Creates empty files and folders (`khujifs.ops.create`, name rules in `khujifs.po
 
 - The author reports that these also worked by hand: overwrite rejection of a repeated create, a successful topic-based delete with the typed name, and undo of a create (outputs were not recorded).
 
-**Not recorded by hand:** the refusal of a create-undo after a created file was edited, and restoring a file from the Recycle Bin.
+- The author reports that a deleted file was visible in the Windows Recycle Bin and came back to its folder after Restore.
+
+**Not recorded by hand:** the refusal of a create-undo after a created file was edited.
 Automated tests cover them with a temporary folder and a fake trash function.
 Two symlink tests are skipped on Windows without Developer Mode.

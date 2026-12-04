@@ -31,7 +31,7 @@ Read these before relying on any number.
 - One file at a time for move, copy and delete, inside one indexed root. No folder moves or deletes, no bulk operations, no cross-root moves. Create is limited to 20 items of the types `txt md csv json log`.
 - Undo of a create deletes empty items directly, not through the Recycle Bin.
 - Two symlink-escape tests are skipped on Windows without Developer Mode, so that protection is not verified here.
-- The 100 MB delete limit is a guess. Behaviour on network or removable drives, or with very large files (where the OS may delete permanently), was not checked. Restoring from the Recycle Bin was not recorded.
+- The 100 MB delete limit is a guess. Behaviour on network or removable drives, or with very large files (where the OS may delete permanently), was not checked. Restoring from the Recycle Bin worked on a small local file (reported by the author).
 - Delete undo is manual; after a restore the index says `deleted` until the next scan.
 - Small race window between the "target is free" check and the operation; exclusive creation closes it for create only.
 - Execution compares only the file size with the preview for move, copy and delete.
